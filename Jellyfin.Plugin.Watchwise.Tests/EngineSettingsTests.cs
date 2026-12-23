@@ -1,0 +1,34 @@
+using Jellyfin.Plugin.Watchwise.Engine;
+
+namespace Jellyfin.Plugin.Watchwise.Tests;
+
+/// <summary>
+/// Characterization of the engine configuration defaults — the one source of
+/// truth the settings page reflects and the engine clamps through. The pinned
+/// numbers are spec #1's (stories 18–20): a 30-day lookback window, a 7.0
+/// rating bar, 8 candidates per row, and a seeds-per-genre cap of 1 (the last
+/// is consumed by the Because You Watched engine, ticket #6). Changing one
+/// here is a tuning change and must be decided deliberately.
+/// </summary>
+public class EngineSettingsTests
+{
+    [Fact]
+    public void Defaults_MatchTheSpec()
+    {
+        Assert.Equal(30, EngineSettings.DefaultLookbackDays);
+        Assert.Equal(7.0f, EngineSettings.DefaultRatingBar);
+        Assert.Equal(8, EngineSettings.DefaultCandidatesPerRow);
+        Assert.Equal(1, EngineSettings.DefaultSeedsPerGenreCap);
+    }
+
+    [Fact]
+    public void Default_SettingsCarriesTheSpecValues()
+    {
+        var settings = EngineSettings.Default;
+
+        Assert.Equal(EngineSettings.DefaultLookbackDays, settings.LookbackDays);
+        Assert.Equal(EngineSettings.DefaultRatingBar, settings.RatingBar);
+        Assert.Equal(EngineSettings.DefaultCandidatesPerRow, settings.CandidatesPerRow);
+        Assert.Equal(EngineSettings.DefaultSeedsPerGenreCap, settings.SeedsPerGenreCap);
+    }
+}
