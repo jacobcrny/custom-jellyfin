@@ -100,4 +100,117 @@ public class RowAssemblerTests
         Assert.Equal("For You", result[0].Heading);
         Assert.Equal([top.Id, second.Id], result[0].Candidates.Select(item => item.Id));
     }
+
+    [Fact]
+    public void Assemble_NeverPlacesWatchedTitlesInAnyRow()
+    {
+        // Watched titles are excluded everywhere: the highly-rated watched
+        // Drama title would top every row if it were eligible, but only the
+        // unwatched Drama match shows — in the For You row, and the Drama
+        // Seed's row is suppressed once nothing unplaced remains.
+        var seedDrama = Item(name: "Seed Drama", genres: ["Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"), communityRating: 9.5f);
+        var watchedTop = Item(name: "Watched Top", genres: ["Drama"], id: Guid.Parse("22222222-2222-2222-2222-222222222222"), communityRating: 9.9f);
+        var freshDrama = Item(name: "Fresh Drama", genres: ["Drama"], communityRating: 8.5f);
+        var history = History(
+            (seedDrama.Id, Now.AddHours(-1)),
+            (watchedTop.Id, Now.AddHours(-2)));
+
+        var result = Assemble(history, [seedDrama, watchedTop, freshDrama]);
+
+        Assert.DoesNotContain(watchedTop.Id, result.SelectMany(row => row.Candidates).Select(item => item.Id));
+        Assert.Equal([freshDrama.Id], result.SelectMany(row => row.Candidates).Select(item => item.Id));
+    }
+
+    [Fact]
+    public void Assemble_PlacesATitleInAtMostOneRowWithForYouWinning()
+    {
+        // Cross-row dedup: the bridge title matches the Taste profile AND
+        // both seeds, but the For You row claims it first (cap 1) and the
+        // Because You Watched rows show what is left — the bridge never
+        // repeats, and each row respects the cap.
+        var seedDrama = Item(name: "Seed Drama", genres: ["Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"));
+        var seedComedy = Item(name: "Seed Comedy", genres: ["Comedy"], id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
+        var bridge = Item(name: "Bridge", genres: ["Drama", "Comedy"], communityRating: 8.5f);
+        var dramaOnly = Item(name: "Drama Only", genres: ["Drama"], communityRating: 8.2f);
+        var comedyOnly = Item(name: "Comedy Only", genres: ["Comedy"], communityRating: 8.0f);
+        var history = History(
+            (seedDrama.Id, Now.AddHours(-1)),
+            (seedComedy.Id, Now.AddHours(-2)));
+
+        var result = Assemble(history, [seedDrama, seedComedy, bridge, dramaOnly, comedyOnly], Settings(candidatesPerRow: 1));
+
+        Assert.Equal(
+            ["For You", "Because You Watched — Seed Drama", "Because You Watched — Seed Comedy"],
+            result.Select(row => row.Heading));
+        Assert.Equal([bridge.Id], result[0].Candidates.Select(item => item.Id));
+        Assert.Equal([dramaOnly.Id], result[1].Candidates.Select(item => item.Id));
+        Assert.Equal([comedyOnly.Id], result[2].Candidates.Select(item => item.Id));
+        var placements = result.SelectMany(row => row.Candidates).Select(item => item.Id).ToList();
+        Assert.Equal(placements.Count, placements.Distinct().Count());
+    }
+
+    [Fact]
+    public void Assemble_AppliesTheRatingBarIncludingTheBoundaryAndDropsUnrated()
+    {
+        // The rating bar is strict and inclusive at the boundary: a 7.0
+        // Drama title clears it, a 6.9 does not, and an unrated title never
+        // clears an active bar — in the For You row or a Because You
+        // Watched row.
+        var seedDrama = Item(name: "Seed Drama", genres: ["Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"));
+        var top = Item(name: "Top", genres: ["Drama"], communityRating: 9.0f);
+        var boundary = Item(name: "Boundary", genres: ["Drama"], communityRating: 7.0f);
+        var below = Item(name: "Below", genres: ["Drama"], communityRating: 6.9f);
+        var unrated = Item(name: "Unrated", genres: ["Drama"], communityRating: null);
+        var history = History((seedDrama.Id, Now.AddHours(-1)));
+
+        var result = Assemble(history, [seedDrama, top, boundary, below, unrated]);
+
+        var ids = result.SelectMany(row => row.Candidates).Select(item => item.Id).ToList();
+        Assert.DoesNotContain(below.Id, ids);
+        Assert.DoesNotContain(unrated.Id, ids);
+        Assert.Contains(boundary.Id, ids);
+        Assert.Equal([top.Id, boundary.Id], result[0].Candidates.Select(item => item.Id));
+    }
+
+    [Fact]
+    public void Assemble_CapsEachRowAtCandidatesPerRow()
+    {
+        // The per-row cap truncates each row independently: with a cap of 2
+        // the For You row carries the two highest-rated Drama matches and
+        // the Because You Watched row carries the third — no row exceeds
+        // the cap, and the ordering inside each row is stable.
+        var seedDrama = Item(name: "Seed Drama", genres: ["Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"));
+        var first = Item(name: "First", genres: ["Drama"], communityRating: 9.0f);
+        var second = Item(name: "Second", genres: ["Drama"], communityRating: 8.5f);
+        var third = Item(name: "Third", genres: ["Drama"], communityRating: 8.0f);
+        var history = History((seedDrama.Id, Now.AddHours(-1)));
+
+        var result = Assemble(history, [seedDrama, first, second, third], Settings(candidatesPerRow: 2));
+
+        Assert.Equal([first.Id, second.Id], result[0].Candidates.Select(item => item.Id));
+        Assert.Equal([third.Id], result[1].Candidates.Select(item => item.Id));
+    }
+
+    [Fact]
+    public void Assemble_StopsBecauseYouWatchedRowsAtTheConfiguredMaximum()
+    {
+        // The max-BYW-rows knob gates the seed walk at assembly level: with
+        // a maximum of 1 row, only the newest seed's Because You Watched row
+        // shows even though a second fresh genre is available — and the For
+        // You row still leads.
+        var seedDrama = Item(name: "Seed Drama", genres: ["Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"));
+        var seedComedy = Item(name: "Seed Comedy", genres: ["Comedy"], id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
+        var dramaA = Item(name: "Drama A", genres: ["Drama"], communityRating: 9.0f);
+        var dramaB = Item(name: "Drama B", genres: ["Drama"], communityRating: 8.0f);
+        var comedyA = Item(name: "Comedy A", genres: ["Comedy"], communityRating: 8.5f);
+        var history = History(
+            (seedDrama.Id, Now.AddHours(-1)),
+            (seedComedy.Id, Now.AddHours(-2)));
+
+        var result = Assemble(history, [seedDrama, seedComedy, dramaA, dramaB, comedyA], Settings(candidatesPerRow: 1, maxBecauseYouWatchedRows: 1));
+
+        Assert.Equal(["For You", "Because You Watched — Seed Drama"], result.Select(row => row.Heading));
+        Assert.Equal([dramaA.Id], result[0].Candidates.Select(item => item.Id));
+        Assert.Equal([dramaB.Id], result[1].Candidates.Select(item => item.Id));
+    }
 }
