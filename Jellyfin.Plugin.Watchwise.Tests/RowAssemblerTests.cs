@@ -49,8 +49,10 @@ public class RowAssemblerTests
         float ratingBar = EngineSettings.DefaultRatingBar,
         int candidatesPerRow = EngineSettings.DefaultCandidatesPerRow,
         int seedsPerGenreCap = EngineSettings.DefaultSeedsPerGenreCap,
-        int maxBecauseYouWatchedRows = EngineSettings.DefaultMaxBecauseYouWatchedRows) =>
-        new(lookbackDays, ratingBar, candidatesPerRow, seedsPerGenreCap, maxBecauseYouWatchedRows);
+        int maxBecauseYouWatchedRows = EngineSettings.DefaultMaxBecauseYouWatchedRows,
+        bool enableForYou = true,
+        bool enableBecauseYouWatched = true) =>
+        new(lookbackDays, ratingBar, candidatesPerRow, seedsPerGenreCap, maxBecauseYouWatchedRows, enableForYou, enableBecauseYouWatched);
 
     private static IReadOnlyList<Row> Assemble(
         WatchHistorySnapshot history,
@@ -212,6 +214,63 @@ public class RowAssemblerTests
         Assert.Equal(["For You", "Because You Watched — Seed Drama"], result.Select(row => row.Heading));
         Assert.Equal([dramaA.Id], result[0].Candidates.Select(item => item.Id));
         Assert.Equal([dramaB.Id], result[1].Candidates.Select(item => item.Id));
+    }
+
+    [Fact]
+    public void Assemble_DisablingBecauseYouWatchedSuppressesEverySeedRow()
+    {
+        // Spec #1, story 15 (ticket #10): with the Because You Watched
+        // toggle off the seed loop is skipped entirely — the page is the
+        // For You row alone even though a fresh Seed title is available
+        // and Foxtrot would ground its row.
+        var omega = Item(name: "Omega", genres: ["Sci-Fi", "Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"), communityRating: 8.5f);
+        var delta = Item(name: "Delta", genres: ["Sci-Fi"], communityRating: 8.0f);
+        var echo = Item(name: "Echo", genres: ["Sci-Fi"], communityRating: 7.5f);
+        var foxtrot = Item(name: "Foxtrot", genres: ["Drama"], communityRating: 7.2f);
+        var history = History((omega.Id, Now.AddHours(-1)));
+
+        var result = Assemble(history, [omega, delta, echo, foxtrot], Settings(candidatesPerRow: 2, enableBecauseYouWatched: false));
+
+        var row = Assert.Single(result);
+        Assert.Equal(Row.ForYouHeading, row.Heading);
+        Assert.Equal([delta.Id, echo.Id], row.Candidates.Select(item => item.Id));
+    }
+
+    [Fact]
+    public void Assemble_DisablingBothTogglesYieldsNoRows()
+    {
+        // Composition pin for ticket #10: the two toggles gate independent
+        // sections, so disabling both assembles nothing — the admin can
+        // shape the home screen down to an empty Watchwise page (spec #1,
+        // story 15).
+        var omega = Item(name: "Omega", genres: ["Sci-Fi"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"), communityRating: 8.5f);
+        var delta = Item(name: "Delta", genres: ["Sci-Fi"], communityRating: 8.0f);
+        var history = History((omega.Id, Now.AddHours(-1)));
+
+        var result = Assemble(history, [omega, delta], Settings(enableForYou: false, enableBecauseYouWatched: false));
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public void Assemble_DisablingForYouSuppressesTheRowAndFreesItsTitlesForBecauseYouWatched()
+    {
+        // Spec #1, story 15 (ticket #10): with the For You toggle off the
+        // For You row is never assembled — and because its titles never
+        // enter the placed set either, the Seed's row can carry them: Delta
+        // and Echo, which the For You row would have claimed, now fill the
+        // Because You Watched row instead of being displaced by it.
+        var omega = Item(name: "Omega", genres: ["Sci-Fi", "Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"), communityRating: 8.5f);
+        var delta = Item(name: "Delta", genres: ["Sci-Fi"], communityRating: 8.0f);
+        var echo = Item(name: "Echo", genres: ["Sci-Fi"], communityRating: 7.5f);
+        var foxtrot = Item(name: "Foxtrot", genres: ["Drama"], communityRating: 7.2f);
+        var history = History((omega.Id, Now.AddHours(-1)));
+
+        var result = Assemble(history, [omega, delta, echo, foxtrot], Settings(candidatesPerRow: 2, enableForYou: false));
+
+        var row = Assert.Single(result);
+        Assert.Equal(Row.BecauseYouWatchedHeading("Omega"), row.Heading);
+        Assert.Equal([delta.Id, echo.Id], row.Candidates.Select(item => item.Id));
     }
 
     [Fact]

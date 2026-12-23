@@ -24,10 +24,12 @@ namespace Jellyfin.Plugin.Watchwise.Engine;
 /// v3 ADR-0001 spirit carried into the plan.
 /// </para>
 /// <para>
-/// The assembly is shaped so ticket #10's For You / Because You Watched
-/// toggles can later gate the two sections without reshaping the pipeline:
-/// the For You block and the seed loop are independent, and Rows are plain
-/// data the rendering layer can filter.
+/// The row toggles gate the two sections independently (ticket #10):
+/// <see cref="EngineSettings.EnableForYou"/> skips the For You block
+/// entirely — including its contribution to the placed set, so its titles
+/// stay eligible for the Because You Watched rows — and
+/// <see cref="EngineSettings.EnableBecauseYouWatched"/> skips the seed
+/// loop. Disabling both yields no rows; the assembly itself never reshapes.
 /// </para>
 /// </remarks>
 public static class RowAssembler
@@ -57,33 +59,43 @@ public static class RowAssembler
         var placed = new HashSet<Guid>();
         var rows = new List<Row>();
 
-        // For You leads the page. The planner already excludes watched
-        // titles and applies its own cap; its result joins the placed set
-        // so no Because You Watched row can duplicate it.
-        var forYou = ForYouPlanner.Plan(history, library, settings, now);
-        if (forYou.Count > 0)
+        // For You leads the page — unless the toggle disables it. The
+        // planner already excludes watched titles and applies its own cap;
+        // its result joins the placed set so no Because You Watched row can
+        // duplicate it. When the toggle is off, the block — and with it the
+        // placed-set contribution — is skipped entirely, leaving the titles
+        // eligible for the seed rows.
+        if (settings.EnableForYou)
         {
-            rows.Add(new Row(Row.ForYouHeading, forYou));
-            foreach (var item in forYou)
+            var forYou = ForYouPlanner.Plan(history, library, settings, now);
+            if (forYou.Count > 0)
             {
-                placed.Add(item.Id);
+                rows.Add(new Row(Row.ForYouHeading, forYou));
+                foreach (var item in forYou)
+                {
+                    placed.Add(item.Id);
+                }
             }
         }
 
-        // Because You Watched rows follow, in seed-recency order. A Seed
-        // that grounds nothing shows no row — suppression, not backfill.
-        foreach (var seed in SeedWalk.Select(history, library, settings, now))
+        // Because You Watched rows follow, in seed-recency order — unless
+        // the toggle disables them. A Seed that grounds nothing shows no
+        // row — suppression, not backfill.
+        if (settings.EnableBecauseYouWatched)
         {
-            var candidates = RankAgainstSeed(seed, library, watched, placed, settings);
-            if (candidates.Count == 0)
+            foreach (var seed in SeedWalk.Select(history, library, settings, now))
             {
-                continue;
-            }
+                var candidates = RankAgainstSeed(seed, library, watched, placed, settings);
+                if (candidates.Count == 0)
+                {
+                    continue;
+                }
 
-            rows.Add(new Row(Row.BecauseYouWatchedHeading(seed.Name), candidates));
-            foreach (var item in candidates)
-            {
-                placed.Add(item.Id);
+                rows.Add(new Row(Row.BecauseYouWatchedHeading(seed.Name), candidates));
+                foreach (var item in candidates)
+                {
+                    placed.Add(item.Id);
+                }
             }
         }
 
