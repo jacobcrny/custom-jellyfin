@@ -1,13 +1,121 @@
-<div id="WatchwiseConfigPage" data-role="page" class="page type-interior pluginConfigurationPage">
+<div id="WatchwiseConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
   <div data-role="content">
     <div class="content-primary">
       <form id="WatchwiseConfigForm">
         <div class="sectionTitleContainer flex align-items-center">
           <h2 class="sectionTitle">Watchwise</h2>
         </div>
-        <p>Personalized home rows: a For You row ranked by your taste profile, plus Because You Watched rows anchored to recent viewing. No Jellyfin Collections — real items, real posters.</p>
-        <!-- Row settings land in a later ticket; this shell exists so the Dashboard plugin page renders. -->
+        <p>Personalized home rows: a For You row ranked by each viewer's taste profile, plus Because You Watched rows anchored to recent viewing. Rows are computed per user from that user's own watch history — every setting on this page is server-wide; there are no per-user settings. No Jellyfin Collections are used: real items, real posters (ADR-0001).</p>
+        <p>Row headings are fixed and not configurable: the For You row always reads &ldquo;For You&rdquo;, and a Because You Watched row always reads &ldquo;Because You Watched — {Seed title}&rdquo;. Turning both rows off yields an empty Watchwise page.</p>
+
+        <label class="checkboxContainer">
+          <input is="emby-checkbox" type="checkbox" id="EnableForYou" />
+          <span>Show the For You row (default: on)</span>
+        </label>
+
+        <label class="checkboxContainer">
+          <input is="emby-checkbox" type="checkbox" id="EnableBecauseYouWatched" />
+          <span>Show Because You Watched rows (default: on)</span>
+        </label>
+
+        <div class="inputContainer">
+          <input is="emby-input" type="number" id="MaxBecauseYouWatchedRows" label="Maximum Because You Watched rows" />
+          <div class="fieldDescription">The most Because You Watched rows per page load (default 3). A Seed that grounds no candidate shows no row — suppression, not backfill.</div>
+        </div>
+
+        <div class="inputContainer">
+          <input is="emby-input" type="number" id="SeedsPerGenreCap" label="Seeds per genre" />
+          <div class="fieldDescription">The most Seed titles one genre may supply to the Because You Watched rows (default 1).</div>
+        </div>
+
+        <div class="inputContainer">
+          <input is="emby-input" type="number" id="LookbackDays" label="Lookback window (days)" />
+          <div class="fieldDescription">Only playback within this window shapes the taste profile and supplies Seed titles (default 30).</div>
+        </div>
+
+        <div class="inputContainer">
+          <input is="emby-input" type="number" step="0.1" id="RatingBar" label="Rating bar" />
+          <div class="fieldDescription">The community rating a title must reach to appear in a row (default 7.0). Titles without a rating never clear an active bar.</div>
+        </div>
+
+        <div class="inputContainer">
+          <input is="emby-input" type="number" id="CandidatesPerRow" label="Candidates per row" />
+          <div class="fieldDescription">The most ranked candidates each row carries (default 8).</div>
+        </div>
+
+        <label class="checkboxContainer">
+          <input is="emby-checkbox" type="checkbox" id="EnablePostPlaybackRefresh" />
+          <span>Refresh rows immediately after playback finishes (default: off — opt-in)</span>
+        </label>
+
+        <div class="inputContainer">
+          <div class="fieldDescription">
+            <strong>Refresh schedule (fixed behavior, not a knob):</strong> rows recompute lazily on a cache miss, and nightly via the &ldquo;Refresh Watchwise rows&rdquo; scheduled task (default trigger 3:00 AM — adjust it under Dashboard &#8594; Scheduled Tasks, like any Jellyfin scheduled task). Saving this page invalidates cached rows, so changed settings take effect at the next home page load without waiting for the nightly refresh.
+          </div>
+        </div>
+
+        <div>
+          <button is="emby-button" type="submit" class="raised button-submit block">
+            <span>Save</span>
+          </button>
+        </div>
       </form>
     </div>
   </div>
+  <script type="text/javascript">
+    (function () {
+      const pluginId = 'e81f7a1e-24ab-44b5-9d77-3e99a087fd07';
+
+      // Reflects a numeric input straight from the served configuration: the
+      // page restates no default of its own — defaults are documented in the
+      // field descriptions and the live values ride along with the config.
+      function reflectNumber(input, value) {
+        input.value = value;
+      }
+
+      // Reads a numeric input back on submit; an unparseable field keeps the
+      // served configuration value instead of resetting to a literal default.
+      function readNumber(input, served) {
+        const parsed = parseFloat(input.value);
+        return Number.isNaN(parsed) ? served : parsed;
+      }
+
+      document.querySelector('#WatchwiseConfigPage').addEventListener('pageshow', function () {
+        Dashboard.showLoadingMsg();
+        ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+          document.querySelector('#EnableForYou').checked = config.EnableForYou !== false;
+          document.querySelector('#EnableBecauseYouWatched').checked = config.EnableBecauseYouWatched !== false;
+          reflectNumber(document.querySelector('#MaxBecauseYouWatchedRows'), config.MaxBecauseYouWatchedRows);
+          reflectNumber(document.querySelector('#SeedsPerGenreCap'), config.SeedsPerGenreCap);
+          reflectNumber(document.querySelector('#LookbackDays'), config.LookbackDays);
+          reflectNumber(document.querySelector('#RatingBar'), config.RatingBar);
+          reflectNumber(document.querySelector('#CandidatesPerRow'), config.CandidatesPerRow);
+          document.querySelector('#EnablePostPlaybackRefresh').checked = config.EnablePostPlaybackRefresh === true;
+          Dashboard.hideLoadingMsg();
+        });
+      });
+
+      document.querySelector('#WatchwiseConfigForm').addEventListener('submit', function (event) {
+        event.preventDefault();
+        Dashboard.showLoadingMsg();
+
+        ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+          config.EnableForYou = document.querySelector('#EnableForYou').checked;
+          config.EnableBecauseYouWatched = document.querySelector('#EnableBecauseYouWatched').checked;
+          config.MaxBecauseYouWatchedRows = readNumber(document.querySelector('#MaxBecauseYouWatchedRows'), config.MaxBecauseYouWatchedRows);
+          config.SeedsPerGenreCap = readNumber(document.querySelector('#SeedsPerGenreCap'), config.SeedsPerGenreCap);
+          config.LookbackDays = readNumber(document.querySelector('#LookbackDays'), config.LookbackDays);
+          config.RatingBar = readNumber(document.querySelector('#RatingBar'), config.RatingBar);
+          config.CandidatesPerRow = readNumber(document.querySelector('#CandidatesPerRow'), config.CandidatesPerRow);
+          config.EnablePostPlaybackRefresh = document.querySelector('#EnablePostPlaybackRefresh').checked;
+
+          ApiClient.updatePluginConfiguration(pluginId, config).then(function () {
+            Dashboard.processPluginConfigurationUpdateResult();
+          });
+        });
+
+        return false;
+      });
+    })();
+  </script>
 </div>
