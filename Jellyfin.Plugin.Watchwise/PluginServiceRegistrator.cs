@@ -1,0 +1,37 @@
+using Jellyfin.Plugin.Watchwise.Adapter;
+using Jellyfin.Plugin.Watchwise.Configuration;
+using Jellyfin.Plugin.Watchwise.Services;
+using MediaBrowser.Controller;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Plugins;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace Jellyfin.Plugin.Watchwise;
+
+/// <summary>
+/// Registers the plugin's services. The controller (<see cref="Jellyfin.Plugin.Watchwise.Api.RowsController"/>)
+/// and the scheduled task (<see cref="Jellyfin.Plugin.Watchwise.Tasks.WatchwiseRowsTask"/>) are
+/// discovered automatically — Jellyfin adds each plugin assembly as an MVC
+/// application part and scans plugin assemblies for scheduled-task exports —
+/// so only the singleton graph and the playback hook need registration here.
+/// </summary>
+public class PluginServiceRegistrator : IPluginServiceRegistrator
+{
+    /// <inheritdoc />
+    public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
+    {
+        serviceCollection.AddSingleton<RowCache>();
+        serviceCollection.AddSingleton<IRowDataProvider, JellyfinRowDataProvider>();
+        serviceCollection.AddSingleton<RowService>();
+
+        // The post-playback refresh hook, opt-in via configuration (OFF by
+        // default); it reads the current configuration on every event, so
+        // admin edits apply without a restart.
+        serviceCollection.AddSingleton<IHostedService>(serviceProvider =>
+            new PlaybackRefreshHook(
+                serviceProvider.GetRequiredService<IUserDataManager>(),
+                serviceProvider.GetRequiredService<RowService>(),
+                static () => Plugin.Instance?.Configuration ?? new PluginConfiguration()));
+    }
+}

@@ -70,11 +70,11 @@ public class RowDtoMapperTests
         var json = JsonSerializer.Serialize(RowDtoMapper.ToDtos([row]), ServerJsonOptions);
         var root = JsonNode.Parse(json)!.AsArray();
 
-        var rowNode = Assert.Single(root).AsObject();
+        var rowNode = Assert.Single(root)!.AsObject();
         Assert.Equal(Row.ForYouHeading, rowNode["Heading"]!.GetValue<string>());
 
         var candidates = rowNode["Candidates"]!.AsArray();
-        var candidate = Assert.Single(candidates).AsObject();
+        var candidate = Assert.Single(candidates)!.AsObject();
         Assert.Equal(id.ToString(), candidate["Id"]!.GetValue<string>());
         Assert.Equal("Series", candidate["Kind"]!.GetValue<string>());
         Assert.Equal("Severance", candidate["Name"]!.GetValue<string>());
