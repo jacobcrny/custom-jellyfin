@@ -1,0 +1,26 @@
+# Throwaway Jellyfin 12.4 validation instance for Watchwise (ticket #2).
+#
+# All instance state lives under /tmp/opencode/jellyfin-throwaway/ and is
+# disposable (may not survive a reboot). Recreation steps: see the comment on
+# issue #2 and scripts/validation-instance/README.md.
+#
+#   docker compose -f scripts/validation-instance/docker-compose.yml up -d
+#
+# Container name: jellyfin-validation  |  Port: 8096 (host) -> 8096 (container)
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    container_name: jellyfin-validation
+    ports:
+      - "8096:8096"
+    volumes:
+      # config + data + logs (image defaults: JELLYFIN_CONFIG_DIR=/config/config,
+      # JELLYFIN_LOG_DIR=/config/log, JELLYFIN_DATA_DIR=/config)
+      - /tmp/opencode/jellyfin-throwaway/config:/config
+      # transcoding/cache (JELLYFIN_CACHE_DIR=/cache)
+      - /tmp/opencode/jellyfin-throwaway/cache:/cache
+      # synthesized test media (read-only; Jellyfin writes nothing back into it)
+      - /tmp/opencode/jellyfin-throwaway/media:/media:ro
+    environment:
+      - TZ=UTC
+    restart: unless-stopped

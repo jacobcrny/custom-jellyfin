@@ -1,0 +1,139 @@
+# Throwaway Jellyfin 12.4 validation instance
+
+Watchwise ticket #2 / issue #2 (`jacobcrny/custom-jellyfin`). A disposable
+Jellyfin server used to validate the Watchwise plugin's row isolation and
+"good rating" (>= 7.0 CommunityRating) logic. **All state is throwaway** and
+may not survive a reboot; the steps below recreate it from scratch.
+
+Do **not** run `scripts/verify_row_isolation.py` against this instance until
+the Watchwise plugin is installed (ticket #4).
+
+## Files
+
+| file | purpose |
+| --- | --- |
+| `docker-compose.yml` | container definition (`jellyfin-validation`, port 8096) |
+| `make_media.py` | synthesizes the test media library (ffmpeg clips + NFOs) |
+| `seed_instance.py` | idempotent wizard/users/libraries/scan/history seeder + verifier |
+
+## Quick start (container already up)
+
+```bash
+docker compose -f scripts/validation-instance/docker-compose.yml up -d
+python3 scripts/validation-instance/make_media.py
+python3 scripts/validation-instance/seed_instance.py
+```
+
+`seed_instance.py` is idempotent: safe to re-run after media changes; it
+clears out-of-plan watch history and re-marks the plan. `--dry-run` prints
+the plan without touching the server.
+
+## Full rebuild (after reboot / wiped /tmp)
+
+```bash
+docker compose -f scripts/validation-instance/docker-compose.yml up -d
+# wait for health:
+curl -fsS http://localhost:8096/System/Info/Public | jq .Version   # -> 12.4.0
+python3 scripts/validation-instance/make_media.py
+python3 scripts/validation-instance/seed_instance.py
+```
+
+On a fresh config the startup wizard has **not** run; `seed_instance.py`
+completes it automatically (`/Startup/*` endpoints) before creating users.
+Media lives outside the container (`/tmp/opencode/jellyfin-throwaway/media`,
+mounted read-only at `/media`), so `make_media.py` alone restores the library.
+
+## Container
+
+- name `jellyfin-validation`, image `jellyfin/jellyfin:12.4`
+  (digest `sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771`)
+- port `8096:8096`
+- volumes (all under `/tmp/opencode/jellyfin-throwaway/`):
+  `config/` -> `/config` (db + config + logs), `cache/` -> `/cache`,
+  `media/` -> `/media:ro`
+
+## Credentials (throwaway only — never reuse real passwords)
+
+| user | password | notes |
+| --- | --- | --- |
+| `admin` | `validation-admin-pw` | hidden admin |
+| `alice` | `alice-pass` | viewer; horror-binge history |
+| `bob` | `bob-pass` | viewer; comedy/sci-fi history |
+
+Override via `JELLYFIN_ADMIN_PASSWORD` / `JELLYFIN_ALICE_PASSWORD` /
+`JELLYFIN_BOB_PASSWORD` env vars when seeding.
+
+## Library (10 movies, 3 series / 12 episodes, 5 genres)
+
+Movies — ratings straddle Watchwise's 7.0 bar (8 >= 7.0, 5 < 7.0):
+
+| title | genres | rating | year |
+| --- | --- | --- | --- |
+| Midnight Hollow | Horror | 8.2 | 2023 |
+| The Crawling Dark | Horror | 6.4 | 2021 |
+| Fright Feed | Horror | 5.5 | 2020 |
+| Laughing Loudly | Comedy | 7.8 | 2024 |
+| Office Fools | Comedy | 5.9 | 2019 |
+| Neon Horizon | Sci-Fi | 8.9 | 2025 |
+| Orbital Drift | Sci-Fi | 6.8 | 2022 |
+| Gravity's Children | Sci-Fi/Drama | 8.0 | 2024 |
+| Paper Planes | Drama | 7.4 | 2021 |
+| The Last Round | Action | 7.1 | 2023 |
+
+Series:
+
+| title | genres | rating | seasons/eps |
+| --- | --- | --- | --- |
+| Asylum Shadows | Horror | 8.5 | S1: 4 |
+| Punchline City | Comedy | 6.2 | S1: 3 |
+| Red Planet Station | Sci-Fi | 7.9 | S1: 3, S2: 2 |
+
+Genre spread: Horror 4 items, Sci-Fi 4, Comedy 3, Drama 2, Action 1.
+
+## Watch histories (seeded via `POST /UserPlayedItems/{id}?datePlayed=`)
+
+- **alice** (horror binge, last 3–4 days): The Crawling Dark, Fright Feed,
+  Asylum Shadows S01E01–E04 (all), Midnight Hollow — 7 items.
+- **bob** (comedy/sci-fi, 4–12 days back): Office Fools, Laughing Loudly,
+  Punchline City S01E01–E03 (all), Orbital Drift, Red Planet Station
+  S01E01–E02 only (deliberately unfinished), Neon Horizon, Gravity's
+  Children — 10 items.
+
+Timestamps are backdated relative to the seed run (UTC calendar days).
+Note: Jellyfin rolls "played" up to fully-watched seasons/series (derived
+state); the seeder/verifier scope to Movie+Episode.
+
+## Health checks
+
+```bash
+curl -fsS http://localhost:8096/System/Info/Public | jq '{Version, StartupWizardCompleted}'
+# authenticate (Jellyfin 12 requires the MediaBrowser Authorization header):
+AH='Authorization: MediaBrowser Client="Health", Device="CLI", DeviceId="health", Version="1.0"'
+curl -fsS -X POST http://localhost:8096/Users/AuthenticateByName \
+  -H 'Content-Type: application/json' -H "$AH" \
+  -d '{"Username":"alice","Pw":"alice-pass"}' | jq '{token: .AccessToken}'
+# playback state for an item (as that user):
+curl -fsS "http://localhost:8096/UserItems/<itemId>/UserData?userId=<aliceId>" -H "$AH, Token=\"<token>\""
+```
+
+## Jellyfin 12.4 API quirks learned while building this
+
+- Auth: `Authorization: MediaBrowser Client=..., Device=..., DeviceId=...,
+  Version=...` header is required; `X-Emby-*` headers only work with
+  `EnableLegacyAuthorization` (off by default -> 400/401). Token goes in the
+  same header (`, Token="..."`) or `?ApiKey=`.
+- Login: `POST /Users/AuthenticateByName` with `{"Username","Pw"}` ->
+  top-level `AccessToken`. Re-login invalidates the previous token, so
+  re-authenticate per run.
+- `POST /Items/{itemId}` applies the full `BaseItemDto` unconditionally
+  (partial DTOs wipe fields) — GET -> patch -> POST only. Not needed here
+  because NFOs carry the metadata.
+- NFO mappings (verified empirically): `<rating>` -> CommunityRating,
+  `<genre>` -> Genres (one element per genre), `<year>` -> ProductionYear,
+  `<plot>` -> Overview; episode `<title>` renames the episode.
+- The first scan after library creation can miss TV shows — trigger
+  `POST /Library/Refresh` again (the seeder polls and re-refreshes).
+- Items *list* queries can race the scan and report `Genres: null`; verify
+  genres via direct `GET /Items/{itemId}`.
+- `POST /UserItems/{itemId}/Rating?likes=` is the like/dislike feature, NOT
+  the 7.0 bar — that bar is CommunityRating.
