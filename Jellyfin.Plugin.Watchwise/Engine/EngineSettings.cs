@@ -10,7 +10,7 @@ namespace Jellyfin.Plugin.Watchwise.Engine;
 /// <param name="CandidatesPerRow">The most ranked For You Candidates the engine returns for one user.</param>
 /// <param name="SeedsPerGenreCap">The most Seed titles one genre may supply to the Because You Watched rows; consumed by the genre-diverse seed walk (ticket #6), unused by the For You planner.</param>
 /// <param name="MaxBecauseYouWatchedRows">The most Because You Watched rows the engine assembles per page load; the seed walk stops at this cap with no padding (spec #1, story 16).</param>
-/// <param name="EnableForYou">Whether the For You row is assembled at all; when false the For You section is skipped entirely — its titles never enter the placed set, so Because You Watched rows may carry them (spec #1, story 15; ticket #10).</param>
+/// <param name="EnableForYou">Whether the For You row is assembled at all; when false the For You block is skipped entirely — its titles never enter the placed set, so Because You Watched rows may carry them (spec #1, story 15; ticket #10).</param>
 /// <param name="EnableBecauseYouWatched">Whether Because You Watched rows are assembled at all; when false the seed loop is skipped entirely (spec #1, story 15; ticket #10).</param>
 public sealed record EngineSettings(
     int LookbackDays,

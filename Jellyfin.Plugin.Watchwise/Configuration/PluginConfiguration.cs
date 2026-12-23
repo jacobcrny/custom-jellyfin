@@ -50,7 +50,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets a value indicating whether the For You row is assembled
     /// at all (spec #1, story 15; ticket #10). Opt-out: <see
     /// langword="true"/> by default — the admin can suppress the row
-    /// without code, and the engine skips its section entirely when off.
+    /// without code, and the engine skips the block entirely when off.
     /// </summary>
     public bool EnableForYou { get; set; } = true;
 

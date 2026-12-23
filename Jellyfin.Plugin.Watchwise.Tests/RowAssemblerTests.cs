@@ -196,10 +196,10 @@ public class RowAssemblerTests
     [Fact]
     public void Assemble_StopsBecauseYouWatchedRowsAtTheConfiguredMaximum()
     {
-        // The max-BYW-rows knob gates the seed walk at assembly level: with
-        // a maximum of 1 row, only the newest seed's Because You Watched row
-        // shows even though a second fresh genre is available — and the For
-        // You row still leads.
+        // The max Because You Watched rows knob gates the seed walk at
+        // assembly level: with a maximum of 1 row, only the newest seed's
+        // Because You Watched row shows even though a second fresh genre is
+        // available — and the For You row still leads.
         var seedDrama = Item(name: "Seed Drama", genres: ["Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"));
         var seedComedy = Item(name: "Seed Comedy", genres: ["Comedy"], id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
         var dramaA = Item(name: "Drama A", genres: ["Drama"], communityRating: 9.0f);
@@ -240,7 +240,7 @@ public class RowAssemblerTests
     public void Assemble_DisablingBothTogglesYieldsNoRows()
     {
         // Composition pin for ticket #10: the two toggles gate independent
-        // sections, so disabling both assembles nothing — the admin can
+        // blocks, so disabling both assembles nothing — the admin can
         // shape the home screen down to an empty Watchwise page (spec #1,
         // story 15).
         var omega = Item(name: "Omega", genres: ["Sci-Fi"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"), communityRating: 8.5f);

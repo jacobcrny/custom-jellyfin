@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.Watchwise.Engine;
 /// v3 ADR-0001 spirit carried into the plan.
 /// </para>
 /// <para>
-/// The row toggles gate the two sections independently (ticket #10):
+/// The row toggles gate the two blocks independently (ticket #10):
 /// <see cref="EngineSettings.EnableForYou"/> skips the For You block
 /// entirely — including its contribution to the placed set, so its titles
 /// stay eligible for the Because You Watched rows — and
