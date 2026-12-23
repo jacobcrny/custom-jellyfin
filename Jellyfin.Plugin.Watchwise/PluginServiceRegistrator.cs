@@ -1,5 +1,6 @@
 using Jellyfin.Plugin.Watchwise.Adapter;
 using Jellyfin.Plugin.Watchwise.Configuration;
+using Jellyfin.Plugin.Watchwise.Injection;
 using Jellyfin.Plugin.Watchwise.Services;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
@@ -41,5 +42,15 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                 serviceProvider.GetRequiredService<IUserDataManager>(),
                 serviceProvider.GetRequiredService<RowService>(),
                 static () => Plugin.Instance?.Configuration ?? new PluginConfiguration()));
+
+        // The injection fallback chain (issue #9): probe the community plugins,
+        // pick the delivery path, register the widget, and manage the direct
+        // index.html patch floor. Plugin instances (and therefore the community
+        // plugins' PluginInterfaces) are created before any hosted service
+        // starts, and plugin hosted services start before the web host begins
+        // listening, so no request can observe a half-set-up chain.
+        serviceCollection.AddSingleton<WatchwiseDeliveryService>();
+        serviceCollection.AddSingleton<IHostedService>(serviceProvider =>
+            serviceProvider.GetRequiredService<WatchwiseDeliveryService>());
     }
 }

@@ -17,6 +17,10 @@
          test host needs the assemblies resolvable. -->
     <PackageReference Include="Jellyfin.Controller" Version="12.4.0" />
     <PackageReference Include="Jellyfin.Model" Version="12.4.0" />
+    <!-- The plugin references Newtonsoft.Json compile-only (the server ships
+         it); delivery tests exercise the JObject payload shapes directly, so
+         the test host needs its own runtime copy. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
   <ItemGroup>

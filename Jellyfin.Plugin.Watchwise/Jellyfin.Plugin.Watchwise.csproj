@@ -17,6 +17,18 @@
     <PackageReference Include="Jellyfin.Model" Version="12.4.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
+    <!--
+      The community injection plugins (File Transformation, JavaScript
+      Injector) pass their registration payloads as Newtonsoft JObjects and
+      deserialize them with Newtonsoft. The Jellyfin server ships
+      Newtonsoft.Json 13.0.4 (/jellyfin/Newtonsoft.Json.dll), and the plugins
+      rely on the same server-side resolution — so reference it for compile
+      only (ExcludeAssets=runtime) and never bundle it: a second copy would
+      risk type-identity conflicts with the server's.
+    -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
