@@ -213,4 +213,54 @@ public class RowAssemblerTests
         Assert.Equal([dramaA.Id], result[0].Candidates.Select(item => item.Id));
         Assert.Equal([dramaB.Id], result[1].Candidates.Select(item => item.Id));
     }
+
+    [Fact]
+    public void Assemble_SuppressesUngroundedSeedRowsWithoutBackfill()
+    {
+        // An ungrounded Seed shows no row: the Horror seed has no candidate
+        // to ground a row with, and the Drama seed's only match is already
+        // placed in the For You row — so neither Because You Watched row
+        // appears, and nothing is padded in with arbitrary unwatched titles
+        // (the mystery title matches nothing and stays out).
+        var seedDrama = Item(name: "Seed Drama", genres: ["Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"));
+        var seedHorror = Item(name: "Seed Horror", genres: ["Horror"], id: Guid.Parse("22222222-2222-2222-2222-222222222222"));
+        var dramaOk = Item(name: "Drama Ok", genres: ["Drama"], communityRating: 8.0f);
+        var mysteryFresh = Item(name: "Mystery Fresh", genres: ["Mystery"], communityRating: 9.5f);
+        var history = History(
+            (seedDrama.Id, Now.AddHours(-1)),
+            (seedHorror.Id, Now.AddHours(-2)));
+
+        var result = Assemble(history, [seedDrama, seedHorror, dramaOk, mysteryFresh]);
+
+        Assert.Single(result);
+        Assert.Equal("For You", result[0].Heading);
+        Assert.Equal([dramaOk.Id], result[0].Candidates.Select(item => item.Id));
+        Assert.DoesNotContain(mysteryFresh.Id, result.SelectMany(row => row.Candidates).Select(item => item.Id));
+    }
+
+    [Fact]
+    public void Assemble_RollsUpEpisodePlaybackToItsSeriesSeed()
+    {
+        // Jellyfin records playback on episodes, not on the series itself:
+        // a played episode with a rollup mapping makes its series Watched,
+        // and the series — not the episode — becomes the Because You
+        // Watched seed, grounding the row under the series' title. The
+        // episode never surfaces as a candidate of its own.
+        var seriesSeed = Item(name: "Series Seed", genres: ["Drama"], id: Guid.Parse("11111111-1111-1111-1111-111111111111"), kind: ItemKind.Series);
+        var episodeId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        var dramaA = Item(name: "Drama A", genres: ["Drama"], communityRating: 9.0f);
+        var dramaB = Item(name: "Drama B", genres: ["Drama"], communityRating: 8.0f);
+        var history = HistoryWithEpisodes(
+            [(episodeId, Now.AddHours(-1))],
+            [new EpisodeRollup(episodeId, seriesSeed.Id)]);
+
+        var result = Assemble(history, [seriesSeed, dramaA, dramaB], Settings(candidatesPerRow: 1));
+
+        Assert.Equal(["For You", "Because You Watched — Series Seed"], result.Select(row => row.Heading));
+        Assert.Equal([dramaA.Id], result[0].Candidates.Select(item => item.Id));
+        Assert.Equal([dramaB.Id], result[1].Candidates.Select(item => item.Id));
+        var ids = result.SelectMany(row => row.Candidates).Select(item => item.Id).ToList();
+        Assert.DoesNotContain(episodeId, ids);
+        Assert.DoesNotContain(seriesSeed.Id, ids);
+    }
 }
