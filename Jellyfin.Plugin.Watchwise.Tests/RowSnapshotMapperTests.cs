@@ -171,6 +171,19 @@ public class RowSnapshotMapperTests
         Assert.Equal(8, settings.CandidatesPerRow);
         Assert.Equal(1, settings.SeedsPerGenreCap);
         Assert.Equal(3, settings.MaxBecauseYouWatchedRows);
+        Assert.True(settings.EnableForYou);
+        Assert.True(settings.EnableBecauseYouWatched);
+    }
+
+    [Fact]
+    public void Row_toggles_default_to_enabled_on_the_plugin_configuration()
+    {
+        // Spec #1, story 15 (ticket #10): both rows are on out of the box —
+        // the admin opt-out is the exception, not the default.
+        var configuration = new PluginConfiguration();
+
+        Assert.True(configuration.EnableForYou);
+        Assert.True(configuration.EnableBecauseYouWatched);
     }
 
     [Fact]
@@ -183,6 +196,8 @@ public class RowSnapshotMapperTests
             CandidatesPerRow = 5,
             SeedsPerGenreCap = 2,
             MaxBecauseYouWatchedRows = 4,
+            EnableForYou = false,
+            EnableBecauseYouWatched = false,
         };
 
         var settings = RowSnapshotMapper.ToEngineSettings(configuration);
@@ -192,5 +207,7 @@ public class RowSnapshotMapperTests
         Assert.Equal(5, settings.CandidatesPerRow);
         Assert.Equal(2, settings.SeedsPerGenreCap);
         Assert.Equal(4, settings.MaxBecauseYouWatchedRows);
+        Assert.False(settings.EnableForYou);
+        Assert.False(settings.EnableBecauseYouWatched);
     }
 }

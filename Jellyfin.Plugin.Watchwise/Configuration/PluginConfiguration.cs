@@ -7,8 +7,11 @@ namespace Jellyfin.Plugin.Watchwise.Configuration;
 /// Watchwise plugin configuration. The row knobs carry the spec's pinned
 /// defaults (spec #1, stories 15–20) — the defaults live with the engine
 /// (<see cref="EngineSettings"/>) and are referenced here, never restated.
-/// The config-page UI that edits these knobs is ticket #10; this class owns
-/// the plugin-side flags and their defaults.
+/// The config-page UI that edits these knobs is ticket #10's
+/// <c>Configuration/configPage.html</c>; this class owns the plugin-side
+/// flags and their defaults. All settings are server-wide — rows are always
+/// computed per user from that user's own watch history (no per-user
+/// settings, spec #1 story 23).
 /// </summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
@@ -42,6 +45,22 @@ public class PluginConfiguration : BasePluginConfiguration
     /// story 16; default 3).
     /// </summary>
     public int MaxBecauseYouWatchedRows { get; set; } = EngineSettings.DefaultMaxBecauseYouWatchedRows;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the For You row is assembled
+    /// at all (spec #1, story 15; ticket #10). Opt-out: <see
+    /// langword="true"/> by default — the admin can suppress the row
+    /// without code, and the engine skips its section entirely when off.
+    /// </summary>
+    public bool EnableForYou { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether Because You Watched rows are
+    /// assembled at all (spec #1, story 15; ticket #10). Opt-out: <see
+    /// langword="true"/> by default — when off, the engine skips the seed
+    /// loop and no Because You Watched row shows.
+    /// </summary>
+    public bool EnableBecauseYouWatched { get; set; } = true;
 
     /// <summary>
     /// Gets or sets a value indicating whether rows refresh immediately after

@@ -91,5 +91,7 @@ public static class RowSnapshotMapper
             configuration.RatingBar,
             configuration.CandidatesPerRow,
             configuration.SeedsPerGenreCap,
-            configuration.MaxBecauseYouWatchedRows);
+            configuration.MaxBecauseYouWatchedRows,
+            configuration.EnableForYou,
+            configuration.EnableBecauseYouWatched);
 }
