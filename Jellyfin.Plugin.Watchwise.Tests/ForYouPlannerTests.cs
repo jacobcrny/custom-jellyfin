@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.Watchwise.Engine;
+using static Jellyfin.Plugin.Watchwise.Tests.EngineFixtures;
 
 namespace Jellyfin.Plugin.Watchwise.Tests;
 
@@ -13,38 +14,6 @@ namespace Jellyfin.Plugin.Watchwise.Tests;
 /// </summary>
 public class ForYouPlannerTests
 {
-    private static readonly DateTime Now = new(2026, 12, 20, 3, 0, 0, DateTimeKind.Utc);
-
-    private static CandidateSnapshot Item(
-        string name = "",
-        string[]? genres = null,
-        string[]? persons = null,
-        Guid? id = null,
-        ItemKind kind = ItemKind.Movie,
-        float? communityRating = 8.0f) => new(
-            id ?? Guid.NewGuid(),
-            kind,
-            name,
-            genres ?? [],
-            persons,
-            communityRating);
-
-    private static WatchHistorySnapshot History(params (Guid ItemId, DateTime LastPlayed)[] played) =>
-        new(
-            played
-                .Select(entry => new PlaybackRecord(entry.ItemId, Played: true, PlayCount: 1, PlaybackPositionTicks: 0, LastPlayedDate: entry.LastPlayed))
-                .ToList(),
-            []);
-
-    private static WatchHistorySnapshot HistoryWithEpisodes(
-        (Guid ItemId, DateTime LastPlayed)[] played,
-        EpisodeRollup[] rollups) =>
-        new(
-            played
-                .Select(entry => new PlaybackRecord(entry.ItemId, Played: true, PlayCount: 1, PlaybackPositionTicks: 0, LastPlayedDate: entry.LastPlayed))
-                .ToList(),
-            rollups);
-
     private static EngineSettings Settings(
         int lookbackDays = EngineSettings.DefaultLookbackDays,
         float ratingBar = EngineSettings.DefaultRatingBar,
