@@ -27,3 +27,18 @@ _Avoid_: user model, preferences
 **Candidate**:
 An unwatched library item eligible to appear in a **Row**.
 _Avoid_: suggestion (collides with Jellyfin's native suggestions endpoint), recommendation item
+
+## Verification seams
+
+**Seam A**:
+The pure side of the architecture and its automated verification: engine and
+service seams exercised with pure records — no Jellyfin types, no mocks, no
+live server.
+_Avoid_: integration tests (nothing live is involved)
+
+**Seam B**:
+The live side of the architecture and its verification: scripts run against
+a throwaway Jellyfin instance over plain HTTP — scripts/verify_row_isolation.py
+— pinning the guarantees Seam A cannot see: authentication, library-access
+filtering, and per-user row isolation.
+_Avoid_: end-to-end tests (one guarantee over HTTP, not full user journeys)
