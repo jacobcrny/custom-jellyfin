@@ -1,11 +1,11 @@
 namespace Jellyfin.Plugin.Watchwise.Engine;
 
 /// <summary>
-/// The For You planner: watch-history snapshot + candidate-library snapshot
-/// + settings in, ranked For You Candidates out. Pure — no Jellyfin types.
-/// Ported from netflix-for-jellyfin v3's RecommendationPlanner scoring
-/// shape, scoped to the single For You row v2 renders (row assembly and
-/// cross-row dedup belong to engine B, ticket #6).
+/// The For You planner: one run's inputs and watch facts in, ranked For You
+/// Candidates out. Pure — no Jellyfin types. Ported from netflix-for-jellyfin
+/// v3's RecommendationPlanner scoring shape, scoped to the single For You row
+/// v2 renders (row assembly and cross-row dedup belong to engine B, ticket
+/// #6).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -30,36 +30,23 @@ namespace Jellyfin.Plugin.Watchwise.Engine;
 /// </remarks>
 public static class ForYouPlanner
 {
-    /// <summary>Scoring weight for each shared genre (v3's value).</summary>
-    private const int GenreWeight = 3;
-
-    /// <summary>Scoring weight for each shared person (v3's value).</summary>
-    private const int PersonWeight = 2;
-
     /// <summary>
     /// Plans the For You row: watches nothing, ranks unwatched library
     /// items against the user's recency-weighted Taste profile, or falls
     /// back to cold start when the profile carries no signal.
     /// </summary>
-    /// <param name="history">The user's watch-history snapshot.</param>
-    /// <param name="library">The candidate library: movies and series the run considers.</param>
-    /// <param name="settings">The engine settings; lookback, rating bar, and row cap are consumed.</param>
-    /// <param name="now">Current time: the recency reference.</param>
+    /// <param name="inputs">The run's inputs; library, rating bar, and row cap are consumed.</param>
+    /// <param name="run">The run's watch facts, computed once by the assembler.</param>
     /// <returns>The ranked For You Candidates, capped at the configured row size.</returns>
-    public static IReadOnlyList<CandidateSnapshot> Plan(
-        WatchHistorySnapshot history,
-        IReadOnlyCollection<CandidateSnapshot> library,
-        EngineSettings settings,
-        DateTime now)
+    public static IReadOnlyList<CandidateSnapshot> Plan(EngineInputs inputs, EngineRun run)
     {
-        var perRow = Math.Max(settings.CandidatesPerRow, 1);
+        var perRow = Math.Max(inputs.Settings.CandidatesPerRow, 1);
 
-        var watched = WatchedPolicy.Compute(history, library);
-        var pool = library.Where(item => !watched.WatchedIds.Contains(item.Id)).ToList();
-        var profile = TasteProfile.Build(watched, library, settings, now);
+        var pool = inputs.Library.Where(item => !run.Watched.WatchedIds.Contains(item.Id)).ToList();
+        var profile = TasteProfile.Build(run, inputs.Now);
 
         var ranked = profile.HasSignal
-            ? ScoredAgainstProfile(profile, pool, settings.RatingBar)
+            ? ScoredAgainstProfile(profile, pool, inputs.Settings.RatingBar)
             : ColdStart(pool);
 
         return ranked.Take(perRow).ToList();
@@ -75,24 +62,23 @@ public static class ForYouPlanner
         IReadOnlyCollection<CandidateSnapshot> pool,
         float ratingBar) =>
         pool
-            .Select(item => (Item: item, Score: Score(profile, item)))
-            .Where(entry => entry.Score > 0 && entry.Item.CommunityRating >= ratingBar)
-            .OrderByDescending(entry => entry.Score)
-            .ThenByDescending(entry => entry.Item.CommunityRating ?? float.NegativeInfinity)
-            .ThenBy(entry => entry.Item.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(entry => entry.Item.Id)
-            .Select(entry => entry.Item)
+            .Select(item => new RankedCandidate(item, Score(profile, item), item.CommunityRating))
+            .Where(candidate => candidate.Score > 0 && candidate.Rating >= ratingBar)
+            .OrderDescending()
+            .Select(candidate => candidate.Item)
             .ToList();
 
     /// <summary>
     /// Cold start for accounts with no usable taste signal: the
     /// highest-rated unwatched titles, rating bar ignored, unrated last.
+    /// Cold-start candidates carry no overlap score, so the shared ordering
+    /// falls through to rating and the deterministic tie-breaks.
     /// </summary>
     private static List<CandidateSnapshot> ColdStart(IReadOnlyCollection<CandidateSnapshot> pool) =>
         pool
-            .OrderByDescending(item => item.CommunityRating ?? float.NegativeInfinity)
-            .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(item => item.Id)
+            .Select(item => new RankedCandidate(item, Score: 0, item.CommunityRating))
+            .OrderDescending()
+            .Select(candidate => candidate.Item)
             .ToList();
 
     /// <summary>
@@ -106,6 +92,6 @@ public static class ForYouPlanner
         var genres = item.Genres.Sum(genre => profile.GenreWeights.GetValueOrDefault(genre));
         var persons = (item.Persons ?? Array.Empty<string>()).Sum(person => profile.PersonWeights.GetValueOrDefault(person));
 
-        return GenreWeight * genres + PersonWeight * persons;
+        return RowRanking.GenreWeight * genres + RowRanking.PersonWeight * persons;
     }
 }

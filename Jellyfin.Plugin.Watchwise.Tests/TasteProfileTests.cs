@@ -17,18 +17,24 @@ public class TasteProfileTests
     private static CandidateSnapshot Item(string name, string[] genres, string[]? persons = null) =>
         new(Guid.NewGuid(), ItemKind.Movie, name, genres, persons);
 
-    private static WatchedState State(params (Guid ItemId, DateTime? LastPlayed)[] played) =>
+    private static WatchHistorySnapshot History(params (Guid ItemId, DateTime? LastPlayed)[] played) =>
         new(
-            played.Select(entry => entry.ItemId).ToList(),
-            played
-                .Where(entry => entry.LastPlayed is not null)
-                .ToDictionary(entry => entry.ItemId, entry => entry.LastPlayed!.Value));
+            played.Select(entry => new PlaybackRecord(
+                entry.ItemId,
+                Played: true,
+                PlayCount: 1,
+                PlaybackPositionTicks: 0,
+                LastPlayedDate: entry.LastPlayed)).ToList(),
+            []);
 
     private static TasteProfile Build(
-        WatchedState watched,
+        WatchHistorySnapshot history,
         IReadOnlyCollection<CandidateSnapshot> library,
-        EngineSettings? settings = null) =>
-        TasteProfile.Build(watched, library, settings ?? EngineSettings.Default, Now);
+        EngineSettings? settings = null)
+    {
+        var inputs = new EngineInputs(history, library, settings ?? EngineSettings.Default, Now);
+        return TasteProfile.Build(EngineRun.For(inputs), Now);
+    }
 
     [Fact]
     public void Build_WeighsRecentActivityAboveOlderActivity()
@@ -38,9 +44,9 @@ public class TasteProfileTests
         // twenty days ago inside the same window.
         var recent = Item("Recent Drama", ["Drama"]);
         var older = Item("Older Comedy", ["Comedy"]);
-        var watched = State((recent.Id, Now.AddDays(-2)), (older.Id, Now.AddDays(-20)));
+        var history = History((recent.Id, Now.AddDays(-2)), (older.Id, Now.AddDays(-20)));
 
-        var profile = Build(watched, [recent, older]);
+        var profile = Build(history, [recent, older]);
 
         Assert.True(profile.GenreWeights["Drama"] > 0);
         Assert.True(profile.GenreWeights["Drama"] > profile.GenreWeights["Comedy"]);
@@ -52,9 +58,9 @@ public class TasteProfileTests
         // The lookback window (default 30 days) scopes the Taste profile:
         // playback older than the window shapes nothing.
         var agedOut = Item("Aged Out", ["Drama"]);
-        var watched = State((agedOut.Id, Now.AddDays(-31)));
+        var history = History((agedOut.Id, Now.AddDays(-31)));
 
-        var profile = Build(watched, [agedOut]);
+        var profile = Build(history, [agedOut]);
 
         Assert.False(profile.HasSignal);
         Assert.Empty(profile.GenreWeights);
@@ -68,9 +74,9 @@ public class TasteProfileTests
         // exactly 30 days old still counts, one minute past does not.
         var atEdge = Item("At Edge", ["Drama"]);
         var justOutside = Item("Just Outside", ["Comedy"]);
-        var watched = State((atEdge.Id, Now.AddDays(-30)), (justOutside.Id, Now.AddDays(-30).AddMinutes(-1)));
+        var history = History((atEdge.Id, Now.AddDays(-30)), (justOutside.Id, Now.AddDays(-30).AddMinutes(-1)));
 
-        var profile = Build(watched, [atEdge, justOutside]);
+        var profile = Build(history, [atEdge, justOutside]);
 
         Assert.True(profile.GenreWeights.ContainsKey("Drama"));
         Assert.DoesNotContain("Comedy", profile.GenreWeights.Keys);
@@ -82,9 +88,9 @@ public class TasteProfileTests
         // Playback without a last-played timestamp cannot be recency-ranked,
         // so it contributes no weight — it still marks the item Watched.
         var noDate = Item("No Date", ["Drama"]);
-        var watched = State((noDate.Id, null));
+        var history = History((noDate.Id, null));
 
-        var profile = Build(watched, [noDate]);
+        var profile = Build(history, [noDate]);
 
         Assert.False(profile.HasSignal);
     }
@@ -95,9 +101,9 @@ public class TasteProfileTests
         // One watched item spreads its recency weight across all of its
         // genres and persons: they receive the same weight, above zero.
         var item = Item("Binge", ["Drama", "Sci-Fi"], ["Alice", "Bob"]);
-        var watched = State((item.Id, Now.AddDays(-1)));
+        var history = History((item.Id, Now.AddDays(-1)));
 
-        var profile = Build(watched, [item]);
+        var profile = Build(history, [item]);
 
         Assert.Equal(profile.GenreWeights["Drama"], profile.GenreWeights["Sci-Fi"]);
         Assert.Equal(profile.PersonWeights["Alice"], profile.PersonWeights["Bob"]);
@@ -112,10 +118,10 @@ public class TasteProfileTests
         // built from both outweighs the profile built from either alone.
         var first = Item("First", ["Drama"]);
         var second = Item("Second", ["Drama"]);
-        var watched = State((first.Id, Now.AddDays(-1)), (second.Id, Now.AddDays(-3)));
+        var history = History((first.Id, Now.AddDays(-1)), (second.Id, Now.AddDays(-3)));
 
-        var profile = Build(watched, [first, second]);
-        var alone = Build(State((first.Id, Now.AddDays(-1))), [first]);
+        var profile = Build(history, [first, second]);
+        var alone = Build(History((first.Id, Now.AddDays(-1))), [first]);
 
         Assert.True(profile.GenreWeights["Drama"] > alone.GenreWeights["Drama"]);
     }
@@ -126,9 +132,9 @@ public class TasteProfileTests
         // Genre and person keys compare case-insensitively, so scoring
         // lookups cannot miss on casing drift.
         var item = Item("Title", ["drama"], ["Jane Doe"]);
-        var watched = State((item.Id, Now.AddDays(-1)));
+        var history = History((item.Id, Now.AddDays(-1)));
 
-        var profile = Build(watched, [item]);
+        var profile = Build(history, [item]);
 
         Assert.True(profile.GenreWeights.ContainsKey("Drama"));
         Assert.True(profile.PersonWeights.ContainsKey("jane doe"));

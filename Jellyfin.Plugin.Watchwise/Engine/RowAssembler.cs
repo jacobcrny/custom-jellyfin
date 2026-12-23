@@ -1,10 +1,10 @@
 namespace Jellyfin.Plugin.Watchwise.Engine;
 
 /// <summary>
-/// The row assembler: watch-history snapshot + candidate-library snapshot +
-/// settings in, assembled home Rows out. Pure — no Jellyfin types. The For
-/// You row leads, then one Because You Watched row per Seed title from
-/// <see cref="SeedWalk"/>, in seed-recency order (newest seed first).
+/// The row assembler: one run's inputs in, assembled home Rows out. Pure —
+/// no Jellyfin types. The For You row leads, then one Because You Watched
+/// row per Seed title from <see cref="SeedWalk"/>, in seed-recency order
+/// (newest seed first).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -34,28 +34,17 @@ namespace Jellyfin.Plugin.Watchwise.Engine;
 /// </remarks>
 public static class RowAssembler
 {
-    /// <summary>Scoring weight for each genre shared with the Seed (engine A's value).</summary>
-    private const int GenreWeight = 3;
-
-    /// <summary>Scoring weight for each person shared with the Seed (engine A's value).</summary>
-    private const int PersonWeight = 2;
-
     /// <summary>
     /// Assembles one user's home rows: the For You row first, then Because
     /// You Watched rows in seed-recency order.
     /// </summary>
-    /// <param name="history">The user's watch-history snapshot.</param>
-    /// <param name="library">The candidate library: movies and series the run considers.</param>
-    /// <param name="settings">The engine settings; all knobs are consumed across the planner, seed walk, and row ranking.</param>
-    /// <param name="now">Current time: the recency reference and lookback window edge.</param>
+    /// <param name="inputs">The run's inputs; all knobs are consumed across the planner, seed walk, and row ranking.</param>
     /// <returns>The assembled Rows: For You first (when non-empty), then Because You Watched rows.</returns>
-    public static IReadOnlyList<Row> Assemble(
-        WatchHistorySnapshot history,
-        IReadOnlyCollection<CandidateSnapshot> library,
-        EngineSettings settings,
-        DateTime now)
+    public static IReadOnlyList<Row> Assemble(EngineInputs inputs)
     {
-        var watched = WatchedPolicy.Compute(history, library);
+        // The watch facts are derived once per assembly and shared by the
+        // planner, the seed walk, and the row ranking.
+        var run = EngineRun.For(inputs);
         var placed = new HashSet<Guid>();
         var rows = new List<Row>();
 
@@ -65,9 +54,9 @@ public static class RowAssembler
         // duplicate it. When the toggle is off, the block — and with it the
         // placed-set contribution — is skipped entirely, leaving the titles
         // eligible for the seed rows.
-        if (settings.EnableForYou)
+        if (inputs.Settings.EnableForYou)
         {
-            var forYou = ForYouPlanner.Plan(history, library, settings, now);
+            var forYou = ForYouPlanner.Plan(inputs, run);
             if (forYou.Count > 0)
             {
                 rows.Add(new Row(Row.ForYouHeading, forYou));
@@ -81,11 +70,11 @@ public static class RowAssembler
         // Because You Watched rows follow, in seed-recency order — unless
         // the toggle disables them. A Seed that grounds nothing shows no
         // row — suppression, not backfill.
-        if (settings.EnableBecauseYouWatched)
+        if (inputs.Settings.EnableBecauseYouWatched)
         {
-            foreach (var seed in SeedWalk.Select(history, library, settings, now))
+            foreach (var seed in SeedWalk.Select(run, inputs.Settings))
             {
-                var candidates = RankAgainstSeed(seed, library, watched, placed, settings);
+                var candidates = RankAgainstSeed(seed, inputs.Library, run.Watched, placed, inputs.Settings);
                 if (candidates.Count == 0)
                 {
                     continue;
@@ -121,13 +110,10 @@ public static class RowAssembler
 
         return library
             .Where(item => !watched.WatchedIds.Contains(item.Id) && !placed.Contains(item.Id))
-            .Select(item => (Item: item, Score: Score(seedGenres, seedPersons, item)))
-            .Where(entry => entry.Score > 0 && entry.Item.CommunityRating >= settings.RatingBar)
-            .OrderByDescending(entry => entry.Score)
-            .ThenByDescending(entry => entry.Item.CommunityRating ?? float.NegativeInfinity)
-            .ThenBy(entry => entry.Item.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(entry => entry.Item.Id)
-            .Select(entry => entry.Item)
+            .Select(item => new RankedCandidate(item, Score(seedGenres, seedPersons, item), item.CommunityRating))
+            .Where(candidate => candidate.Score > 0 && candidate.Rating >= settings.RatingBar)
+            .OrderDescending()
+            .Select(candidate => candidate.Item)
             .Take(perRow)
             .ToList();
     }
@@ -142,6 +128,6 @@ public static class RowAssembler
         var sharedGenres = item.Genres.Count(genre => seedGenres.Contains(genre));
         var sharedPersons = (item.Persons ?? Array.Empty<string>()).Count(person => seedPersons.Contains(person));
 
-        return GenreWeight * sharedGenres + PersonWeight * sharedPersons;
+        return RowRanking.GenreWeight * sharedGenres + RowRanking.PersonWeight * sharedPersons;
     }
 }

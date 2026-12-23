@@ -58,7 +58,7 @@ public class RowAssemblerTests
         WatchHistorySnapshot history,
         IReadOnlyCollection<CandidateSnapshot> library,
         EngineSettings? settings = null) =>
-        RowAssembler.Assemble(history, library, settings ?? Settings(), Now);
+        RowAssembler.Assemble(new EngineInputs(history, library, settings ?? Settings(), Now));
 
     [Fact]
     public void Assemble_PutsForYouFirstThenBecauseYouWatchedRowsInSeedRecencyOrder()

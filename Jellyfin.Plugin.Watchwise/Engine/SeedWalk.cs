@@ -1,21 +1,24 @@
 namespace Jellyfin.Plugin.Watchwise.Engine;
 
 /// <summary>
-/// The genre-diverse seed walk: picks Because You Watched Seed titles from one
-/// user's watch history. Pure — no Jellyfin types. The walk semantics are the
-/// UI prototype's seed-walk decision (spec #1), ported exactly: newest-first
-/// walk, at most <see cref="EngineSettings.SeedsPerGenreCap"/> seeds per genre
-/// (a seed counts toward every genre it carries), blocked seeds skipped with
-/// the walk continuing, and no padding — if diversity cannot fill
-/// <see cref="EngineSettings.MaxBecauseYouWatchedRows"/>, fewer rows show.
+/// The genre-diverse seed walk: picks Because You Watched Seed titles from
+/// one engine run's watch facts. Pure — no Jellyfin types. The walk semantics
+/// are the UI prototype's seed-walk decision (spec #1), ported exactly:
+/// newest-first walk, at most <see cref="EngineSettings.SeedsPerGenreCap"/>
+/// seeds per genre (a seed counts toward every genre it carries), blocked
+/// seeds skipped with the walk continuing, and no padding — if diversity
+/// cannot fill <see cref="EngineSettings.MaxBecauseYouWatchedRows"/>, fewer
+/// rows show.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Eligible seeds are the user's Watched library items with a last-played
-/// timestamp inside the lookback window (inclusive at the window's edge,
-/// matching the Taste profile) — seeds come from recent viewing only (spec
-/// #1, story 18). Playback without a timestamp cannot be placed on the
-/// recency list and is skipped, exactly as the Taste profile skips it.
+/// Eligible seeds are the run's recent watched items — watched library items
+/// with a last-played timestamp inside the lookback window (inclusive at the
+/// window's edge, matching the Taste profile), already selected by
+/// <see cref="EngineRun.For"/> — so seeds come from recent viewing only
+/// (spec #1, story 18). Playback without a timestamp cannot be placed on the
+/// recency list and is absent from the run's recent list, exactly as the
+/// Taste profile skips it.
 /// </para>
 /// <para>
 /// Ordering is deterministic: last-played descending, then name ascending
@@ -31,30 +34,18 @@ public static class SeedWalk
     /// Selects the user's Because You Watched Seed titles, newest first,
     /// genre-diverse and capped at the configured row maximum.
     /// </summary>
-    /// <param name="history">The user's watch-history snapshot.</param>
-    /// <param name="library">The candidate library, supplying each seed's genres and persons.</param>
-    /// <param name="settings">The engine settings; lookback, seeds-per-genre cap, and max Because You Watched rows are consumed.</param>
-    /// <param name="now">Current time: the recency reference and lookback window edge.</param>
+    /// <param name="run">The run's watch facts, computed once by the assembler; the recent watched items are consumed.</param>
+    /// <param name="settings">The engine settings; the seeds-per-genre cap and max Because You Watched rows are consumed.</param>
     /// <returns>The selected Seed titles, in walk order (newest first).</returns>
-    public static IReadOnlyList<CandidateSnapshot> Select(
-        WatchHistorySnapshot history,
-        IReadOnlyCollection<CandidateSnapshot> library,
-        EngineSettings settings,
-        DateTime now)
+    public static IReadOnlyList<CandidateSnapshot> Select(EngineRun run, EngineSettings settings)
     {
-        var watched = WatchedPolicy.Compute(history, library);
-        var itemsById = library.ToDictionary(item => item.Id);
-        var lookbackStart = now.AddDays(-Math.Max(settings.LookbackDays, 1));
-
-        // The recency list: watched library items with a timestamp inside the
-        // window, newest first, deterministic tie-breaks.
-        var recent = watched.LastPlayedById
-            .Where(entry => entry.Value >= lookbackStart && itemsById.ContainsKey(entry.Key))
-            .Select(entry => (Item: itemsById[entry.Key], LastPlayed: entry.Value))
-            .OrderByDescending(entry => entry.LastPlayed)
-            .ThenBy(entry => entry.Item.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(entry => entry.Item.Id)
-            .Select(entry => entry.Item)
+        // The recency list: watched items inside the window, newest first,
+        // deterministic tie-breaks.
+        var recent = run.RecentInWindow
+            .OrderByDescending(watch => watch.LastPlayed)
+            .ThenBy(watch => watch.Item.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(watch => watch.Item.Id)
+            .Select(watch => watch.Item)
             .ToList();
 
         return Walk(recent, settings);

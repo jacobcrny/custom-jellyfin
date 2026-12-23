@@ -45,8 +45,12 @@ public class SeedWalkTests
     private static IReadOnlyList<CandidateSnapshot> Select(
         WatchHistorySnapshot history,
         IReadOnlyCollection<CandidateSnapshot> library,
-        EngineSettings? settings = null) =>
-        SeedWalk.Select(history, library, settings ?? Settings(), Now);
+        EngineSettings? settings = null)
+    {
+        var resolved = settings ?? Settings();
+        var inputs = new EngineInputs(history, library, resolved, Now);
+        return SeedWalk.Select(EngineRun.For(inputs), resolved);
+    }
 
     [Fact]
     public void Select_ReturnsWatchedSeedsNewestFirst()

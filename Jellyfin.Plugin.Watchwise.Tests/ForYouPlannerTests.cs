@@ -54,8 +54,11 @@ public class ForYouPlannerTests
     private static IReadOnlyList<CandidateSnapshot> Plan(
         WatchHistorySnapshot history,
         IReadOnlyCollection<CandidateSnapshot> library,
-        EngineSettings? settings = null) =>
-        ForYouPlanner.Plan(history, library, settings ?? Settings(), Now);
+        EngineSettings? settings = null)
+    {
+        var inputs = new EngineInputs(history, library, settings ?? Settings(), Now);
+        return ForYouPlanner.Plan(inputs, EngineRun.For(inputs));
+    }
 
     [Fact]
     public void Plan_RanksAnUnwatchedMatchAgainstTheTasteProfile()

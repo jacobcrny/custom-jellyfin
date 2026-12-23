@@ -64,7 +64,7 @@ public sealed class RowService
     public IReadOnlyList<Row> Recompute(Guid userId)
     {
         var inputs = _dataProvider.Build(userId);
-        var rows = RowAssembler.Assemble(inputs.History, inputs.Library, inputs.Settings, _clock());
+        var rows = RowAssembler.Assemble(new EngineInputs(inputs.History, inputs.Library, inputs.Settings, _clock()));
         _cache.Set(userId, rows, inputs.Settings);
         return rows;
     }

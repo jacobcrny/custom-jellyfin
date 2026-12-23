@@ -42,50 +42,32 @@ public sealed record TasteProfile(
     public bool HasSignal => GenreWeights.Count > 0 || PersonWeights.Count > 0;
 
     /// <summary>
-    /// Builds the Taste profile from the user's Watched state: every watched
-    /// item with a last-played timestamp inside the lookback window
-    /// (inclusive at the window's edge) contributes its decay weight to each
-    /// of its genres and persons. Items the library does not carry cannot
-    /// contribute genres or persons and are skipped.
+    /// Builds the Taste profile from one run's watch facts: every watched
+    /// item inside the lookback window (inclusive at the window's edge) in
+    /// <see cref="EngineRun.RecentInWindow"/> contributes its decay weight
+    /// to each of its genres and persons. Items the library does not carry
+    /// cannot contribute genres or persons and are already absent from the
+    /// run's recent list.
     /// </summary>
-    /// <param name="watched">The user's Watched state from <see cref="WatchedPolicy.Compute"/>.</param>
-    /// <param name="library">The candidate library, supplying the genres and persons of watched items.</param>
-    /// <param name="settings">The engine settings; only the lookback window is consumed.</param>
+    /// <param name="run">The run's watch facts from <see cref="EngineRun.For"/>.</param>
     /// <param name="now">Current time: the recency reference.</param>
     /// <returns>The weighted Taste profile.</returns>
-    public static TasteProfile Build(
-        WatchedState watched,
-        IReadOnlyCollection<CandidateSnapshot> library,
-        EngineSettings settings,
-        DateTime now)
+    public static TasteProfile Build(EngineRun run, DateTime now)
     {
         var genreWeights = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         var personWeights = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        var itemsById = library.ToDictionary(item => item.Id);
-        var lookbackStart = now.AddDays(-Math.Max(settings.LookbackDays, 1));
 
-        foreach (var (itemId, lastPlayed) in watched.LastPlayedById)
+        foreach (var watch in run.RecentInWindow)
         {
-            // The window's edge is inclusive, matching v3's seed semantics.
-            if (lastPlayed < lookbackStart)
-            {
-                continue;
-            }
-
-            if (!itemsById.TryGetValue(itemId, out var item))
-            {
-                continue;
-            }
-
-            var ageDays = Math.Max((now - lastPlayed).TotalDays, 0);
+            var ageDays = Math.Max((now - watch.LastPlayed).TotalDays, 0);
             var weight = Math.Pow(0.5, ageDays / RecencyHalfLifeDays);
 
-            foreach (var genre in item.Genres)
+            foreach (var genre in watch.Item.Genres)
             {
                 genreWeights[genre] = genreWeights.GetValueOrDefault(genre) + weight;
             }
 
-            foreach (var person in item.Persons ?? Array.Empty<string>())
+            foreach (var person in watch.Item.Persons ?? Array.Empty<string>())
             {
                 personWeights[person] = personWeights.GetValueOrDefault(person) + weight;
             }
