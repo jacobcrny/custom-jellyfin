@@ -22,5 +22,7 @@
   <ItemGroup>
     <None Remove="Configuration\configPage.html" />
     <EmbeddedResource Include="Configuration\configPage.html" />
+    <None Remove="Web\widget.js" />
+    <EmbeddedResource Include="Web\widget.js" />
   </ItemGroup>
 </Project>

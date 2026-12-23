@@ -15,6 +15,36 @@ the Watchwise plugin is installed (ticket #4).
 | `docker-compose.yml` | container definition (`jellyfin-validation`, port 8096) |
 | `make_media.py` | synthesizes the test media library (ffmpeg clips + NFOs) |
 | `seed_instance.py` | idempotent wizard/users/libraries/scan/history seeder + verifier |
+| `start_and_patch.sh` | compose up + wait for health + re-apply the Watchwise index.html patch |
+
+## Watchwise plugin + home widget (ticket #4)
+
+The plugin is installed as a folder under the bind-mounted plugins dir, so it
+survives container recreation (the container runs as root; write through the
+container when the host user lacks permissions):
+
+```bash
+# install/update the plugin assembly (folder name is arbitrary; Jellyfin 12
+# discovers plugins as directories under {config}/plugins, not loose DLLs)
+newgrp docker <<'EOF'
+docker exec jellyfin-validation mkdir -p /config/plugins/Watchwise
+docker exec -i jellyfin-validation sh -c 'cat > /config/plugins/Watchwise/Jellyfin.Plugin.Watchwise.dll' \
+  < Jellyfin.Plugin.Watchwise/bin/Release/net10.0/Jellyfin.Plugin.Watchwise.dll
+docker restart jellyfin-validation
+EOF
+grep "Loaded plugin: \"Watchwise\"" /tmp/opencode/jellyfin-throwaway/config/log/log_*.log
+```
+
+The home widget loads via a direct index.html patch inside the container
+(`scripts/injection/apply_patch.py`, idempotent, marker-delimited). Re-apply
+it whenever the instance starts — `docker restart` keeps the container
+filesystem (patch survives), but container recreation resets it:
+
+```bash
+scripts/validation-instance/start_and_patch.sh   # compose up + patch, idempotent
+# or, against an already-running container:
+python3 scripts/injection/apply_patch.py
+```
 
 ## Quick start (container already up)
 
@@ -22,6 +52,7 @@ the Watchwise plugin is installed (ticket #4).
 docker compose -f scripts/validation-instance/docker-compose.yml up -d
 python3 scripts/validation-instance/make_media.py
 python3 scripts/validation-instance/seed_instance.py
+scripts/validation-instance/start_and_patch.sh   # plugin widget injection
 ```
 
 `seed_instance.py` is idempotent: safe to re-run after media changes; it
