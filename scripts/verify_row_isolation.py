@@ -93,12 +93,21 @@ def _field(obj, name):
     return None
 
 
-def auth_header(token):
-    """The Jellyfin 12 client authorization header (MediaBrowser scheme)."""
+def client_header():
+    """The Jellyfin 12 client identification header (MediaBrowser scheme).
+
+    Jellyfin 12 requires this header even on the authentication endpoint;
+    without it the auth POST fails with HTTP 400 (see
+    scripts/validation-instance/README.md for the API quirks)."""
     return (
-        f'MediaBrowser client="{CLIENT}", device="{CLIENT}", '
-        f'version="1.0.0.0", token="{token}"'
+        f'MediaBrowser Client="{CLIENT}", Device="{CLIENT}", '
+        f'DeviceId="{CLIENT}", Version="1.0.0.0"'
     )
+
+
+def auth_header(token):
+    """Client header plus the session token."""
+    return f'{client_header()}, Token="{token}"'
 
 
 def authenticate(server, username, password):
@@ -106,6 +115,7 @@ def authenticate(server, username, password):
     status, body = _request(
         f"{server}{AUTH_PATH}",
         method="POST",
+        headers={"Authorization": client_header()},
         payload={"Username": username, "Pw": password},
     )
     if status == 401:
