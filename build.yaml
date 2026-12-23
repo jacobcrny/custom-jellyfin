@@ -6,7 +6,7 @@ targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Personalized home rows for Jellyfin"
 description: >
-  Personalized per-user home rows: a For You row ranked by your taste profile,
+  Personalized per-user home rows: a For You row ranked by your Taste profile,
   plus Because You Watched rows anchored to recent viewing. Rendered for
   web-family clients (browser, PWA, official mobile apps); no Jellyfin
   Collections.

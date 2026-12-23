@@ -2,7 +2,7 @@
 
 # Watchwise
 
-Personalized per-user rows on the Jellyfin 12 home screen: a **For You** row ranked by your taste profile, plus **Because You Watched** rows anchored to recent viewing. Computed server-side by a self-contained plugin, rendered for web-family clients (browser, PWA, official Android/iOS apps). No Jellyfin Collections — real items, real posters, real detail pages.
+Personalized per-user rows on the Jellyfin 12 home screen: a **For You** row ranked by your Taste profile, plus **Because You Watched** rows anchored to recent viewing. Computed server-side by a self-contained plugin, rendered for web-family clients (browser, PWA, official Android/iOS apps). No Jellyfin Collections — real items, real posters, real detail pages.
 
 Replaces `netflix-for-jellyfin` v3 (fresh plugin GUID, clean config slate). Library-only v1: no external metadata services, no request flow.
 

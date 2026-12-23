@@ -2,7 +2,7 @@
   {
     "guid": "e81f7a1e-24ab-44b5-9d77-3e99a087fd07",
     "name": "Watchwise",
-    "description": "Personalized per-user home rows: a For You row ranked by your taste profile, plus Because You Watched rows anchored to recent viewing.",
+    "description": "Personalized per-user home rows: a For You row ranked by your Taste profile, plus Because You Watched rows anchored to recent viewing.",
     "overview": "Personalized home rows for Jellyfin",
     "owner": "jacobcrny",
     "category": "General",
