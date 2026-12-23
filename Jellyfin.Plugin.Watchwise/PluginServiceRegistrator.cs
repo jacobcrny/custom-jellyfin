@@ -2,6 +2,7 @@ using Jellyfin.Plugin.Watchwise.Adapter;
 using Jellyfin.Plugin.Watchwise.Configuration;
 using Jellyfin.Plugin.Watchwise.Injection;
 using Jellyfin.Plugin.Watchwise.Services;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
@@ -33,6 +34,16 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 
         serviceCollection.AddSingleton<IRowDataProvider, JellyfinRowDataProvider>();
         serviceCollection.AddSingleton<RowService>();
+
+        // The watchlist store (ticket #8): per-user item-id sets persisted
+        // under the plugin data directory. IApplicationPaths is registered by
+        // the server; the directory is resolved lazily so the store activates
+        // only when the watchlist endpoints are first hit.
+        serviceCollection.AddSingleton<WatchlistStore>(serviceProvider =>
+            new WatchlistStore(
+                Path.Combine(
+                    serviceProvider.GetRequiredService<IApplicationPaths>().DataPath,
+                    WatchlistStore.DataDirectoryName)));
 
         // The post-playback refresh hook, opt-in via configuration (OFF by
         // default); it reads the current configuration on every event, so
