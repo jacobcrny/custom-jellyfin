@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE — throwaway, not production.
+
+  Question: what should the Watchwise home screen look like?
+  Three variants of the Watchwise rows on a mock Jellyfin 12 "Modern layout" home
+  shell, switchable via ?variant=A|B|C (arrow keys too). Mock data only.
+  Run: open this file directly in a browser (double-click, or: xdg-open watchwise-home-prototype.html).
+
+  The variants disagree about STRUCTURE, not colour:
+    A "Rows on top"    — plain poster rows inserted above the stock sections (the locked design, conservative).
+    B "Reason-forward" — seed thumbnails in BYW headings, reason chips under cards, For You as a ranked grid.
+    C "Hero + rails"   — Netflix-style hero banner for the #1 For You title, compact rails below.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watchwise home prototype (throwaway)</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171b22; --card:#1e232c; --line:#2a303b;
+    --text:#e8eaed; --muted:#9aa4b2; --accent:#b07ad1; --accent2:#5aa7d1;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{background:var(--bg); color:var(--text); font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding-bottom:96px}
+
+  /* ---- mock Jellyfin shell ---- */
+  header{position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:26px;
+    height:56px; padding:0 22px; background:rgba(15,18,22,.92); backdrop-filter:blur(6px); border-bottom:1px solid var(--line)}
+  .logo{font-weight:700; letter-spacing:.4px; color:var(--muted)}
+  .logo b{color:var(--text)}
+  nav{display:flex; gap:20px}
+  nav a{color:var(--muted); text-decoration:none; font-weight:500}
+  nav a.on{color:var(--text)}
+  .spacer{flex:1}
+  .avatar{width:30px; height:30px; border-radius:50%; background:linear-gradient(140deg,#6d5a8f,#3d4a63)}
+  main{max-width:1280px; margin:0 auto; padding:26px 22px}
+
+  /* ---- rows & cards ---- */
+  .ww-band{margin:-6px 0 8px}
+  .section{margin:30px 0}
+  .section h2, .rowhead{font-size:1.06rem; font-weight:600; margin:0 2px 10px}
+  .rowhead .seed{color:var(--accent)}
+  .rowhead .why{font-weight:400; color:var(--muted); font-size:.85rem; margin-left:8px}
+  .scroller{display:flex; gap:10px; overflow-x:auto; scrollbar-width:none; padding:4px 2px}
+  .scroller::-webkit-scrollbar{display:none}
+  .card{flex:0 0 132px; width:132px}
+  .poster{position:relative; aspect-ratio:2/3; border-radius:6px; overflow:hidden; display:flex;
+    align-items:flex-end; padding:8px; transition:transform .12s ease, box-shadow .12s ease}
+  .card:hover .poster{transform:translateY(-3px); box-shadow:0 8px 18px rgba(0,0,0,.45)}
+  .poster .t{font-size:.78rem; font-weight:600; line-height:1.2; text-shadow:0 1px 3px rgba(0,0,0,.7)}
+  .poster .badge{position:absolute; top:6px; left:6px; background:rgba(0,0,0,.55); color:#fff;
+    font-size:.68rem; font-weight:700; padding:2px 6px; border-radius:4px}
+  .progress{height:4px; background:var(--line); border-radius:2px; margin-top:6px; overflow:hidden}
+  .progress i{display:block; height:100%; background:var(--accent2)}
+  .card .cap{font-size:.72rem; color:var(--muted); margin-top:5px}
+
+  /* ---- variant B bits ---- */
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(128px,1fr)); gap:12px 10px; padding:4px 2px}
+  .seedhead{display:flex; align-items:center; gap:12px; margin:0 2px 10px}
+  .seedthumb{flex:0 0 44px; width:44px; height:66px; border-radius:5px; display:flex; align-items:flex-end;
+    padding:4px; font-size:.6rem; font-weight:700; text-shadow:0 1px 2px #000}
+  .chips{display:flex; flex-wrap:wrap; gap:4px; margin-top:6px}
+  .chip{font-size:.66rem; color:var(--muted); border:1px solid var(--line); border-radius:99px; padding:1px 7px; background:var(--panel)}
+  .chip b{color:var(--text); font-weight:600}
+
+  /* ---- variant C bits ---- */
+  .hero{position:relative; border-radius:12px; overflow:hidden; min-height:340px; display:flex;
+    align-items:flex-end; padding:28px; margin-bottom:26px}
+  .hero .veil{position:absolute; inset:0; background:linear-gradient(12deg,rgba(10,12,16,.88) 8%,rgba(10,12,16,.25) 55%,transparent)}
+  .hero .inner{position:relative; max-width:560px}
+  .hero .kicker{font-size:.75rem; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--accent2); margin-bottom:8px}
+  .hero h1{font-size:2.3rem; line-height:1.1; margin-bottom:8px}
+  .hero p{color:#c6ccd6; margin-bottom:16px}
+  .btnrow{display:flex; gap:10px}
+  .btn{border:0; border-radius:6px; padding:9px 20px; font-weight:600; font-size:.9rem; cursor:pointer}
+  .btn.play{background:#fff; color:#111}
+  .btn.ghost{background:rgba(255,255,255,.14); color:#fff}
+  .rail .card{flex-basis:112px; width:112px}
+  .rail .poster .t{font-size:.7rem}
+
+  /* ---- state panel & switcher (prototype chrome) ---- */
+  #state{position:fixed; left:14px; bottom:14px; z-index:30; width:340px; max-height:46vh; overflow:auto;
+    background:#0b0d11; border:1px solid var(--line); border-radius:10px; padding:12px 14px;
+    font:11.5px/1.5 ui-monospace,Menlo,Consolas,monospace; color:var(--muted); box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  #state h3{color:var(--text); font-size:12px; margin:8px 0 4px}
+  #state h3:first-child{margin-top:0}
+  #state .ok{color:#7fc98a} #state .no{color:#d98787} #state .dd{color:#e0b568}
+  #switcher{position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:40;
+    display:flex; align-items:center; gap:10px; background:#fff; color:#111; border-radius:99px;
+    padding:7px 12px; box-shadow:0 8px 24px rgba(0,0,0,.55); font-weight:600; user-select:none}
+  #switcher button{border:0; background:#eee; border-radius:50%; width:30px; height:30px; font-size:15px; cursor:pointer}
+  #switcher button:hover{background:#ddd}
+  #switcher .label{min-width:170px; text-align:center; font-size:.85rem}
+  #switcher .hint{font-size:.68rem; color:#666; font-weight:400}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">◆ <b>jellyfin</b></span>
+  <nav><a class="on" href="#">Home</a><a href="#">Movies</a><a href="#">TV Shows</a><a href="#">Music</a></nav>
+  <span class="spacer"></span>
+  <span>🔍</span><span class="avatar"></span>
+</header>
+<main id="content"></main>
+<div id="state"></div>
+<div id="switcher">
+  <button id="prev" aria-label="previous variant">‹</button>
+  <span class="label" id="vlabel"></span>
+  <button id="next" aria-label="next variant">›</button>
+  <span class="hint">←/→ · ?variant=</span>
+</div>
+<script>
+"use strict";
+/* ---- mock data (prototype only; the real plugin computes these server-side) ---- */
+const MAX_ROWS = 3, GENRE_CAP = 1;
+const RECENT = [ // user's watched titles, newest first
+  {t:"The Substance", g:["Horror","Thriller"], d:2,  hue:352},
+  {t:"Hereditary",    g:["Horror"],            d:3,  hue:268},
+  {t:"Talk to Me",    g:["Horror","Thriller"], d:5,  hue:338},
+  {t:"Barbarian",     g:["Horror","Thriller"], d:6,  hue:8},
+  {t:"Pearl",         g:["Horror"],            d:8,  hue:45},
+  {t:"Chef",          g:["Comedy","Drama"],    d:9,  hue:32},
+  {t:"Arrival",       g:["Sci-Fi","Drama"],    d:12, hue:205},
+  {t:"The Bear",      g:["Comedy","Drama"],    d:15, hue:15, series:true},
+];
+const FOR_YOU = [ // taste-ranked, unwatched, not shown as watched anywhere
+  {t:"Prisoners",   g:["Thriller","Drama"],    hue:215},
+  {t:"Nightcrawler",g:["Thriller","Drama"],    hue:222},
+  {t:"Sicario",     g:["Thriller","Action"],   hue:30},
+  {t:"Severance",   g:["Thriller","Drama"],    hue:190, series:true},
+  {t:"Spotlight",   g:["Drama","History"],     hue:210},
+  {t:"The Witch",   g:["Horror","Drama"],      hue:120},
+  {t:"Annihilation",g:["Sci-Fi","Drama"],      hue:160},
+  {t:"Mr. Robot",   g:["Thriller","Drama"],    hue:130, series:true},
+];
+const BYW_POOL = [ // candidate pool per seed (index matches picked seeds)
+  [{t:"Raw",g:["Horror"],hue:355},{t:"Titane",g:["Horror"],hue:285},{t:"Ready or Not",g:["Horror","Thriller"],hue:345},
+   {t:"The Autopsy of Jane Doe",g:["Horror","Thriller"],hue:250},{t:"Oddity",g:["Horror"],hue:100}],
+  [{t:"The Menu",g:["Comedy","Thriller"],hue:40},{t:"Julie & Julia",g:["Comedy","Drama"],hue:20},
+   {t:"The Hundred-Foot Journey",g:["Drama","Comedy"],hue:50},{t:"Big Night",g:["Comedy","Drama"],hue:35}],
+  [{t:"Contact",g:["Sci-Fi","Drama"],hue:230},{t:"Interstellar",g:["Sci-Fi","Drama"],hue:210},
+   {t:"Annihilation",g:["Sci-Fi","Drama"],hue:160},{t:"Gravity",g:["Sci-Fi","Thriller"],hue:200},{t:"Ad Astra",g:["Sci-Fi","Drama"],hue:195}],
+];
+const STOCK = {
+  cw:  [{t:"Dune: Part Two",p:42},{t:"The Batman",p:18}],
+  nu:  [{t:"Slow Horses",cap:"S03 E02"},{t:"The Last of Us",cap:"S02 E05"}],
+  ra:  [{t:"Furiosa",hue:25},{t:"Civil War",hue:5},{t:"Alien: Romulus",hue:140},{t:"Conclave",hue:265},{t:"Anora",hue:330}],
+};
+/* ---- seed walk: newest-first, at most GENRE_CAP seeds per genre, no padding ---- */
+function seedWalk(){
+  const taken = new Set(), walk = []; let picks = 0;
+  for(const r of RECENT){
+    if(picks >= MAX_ROWS){ walk.push({...r, pick:false, why:`row cap (${MAX_ROWS}) reached`}); continue; }
+    const blocked = r.g.filter(g => taken.has(g));
+    if(blocked.length === r.g.length){ walk.push({...r, pick:false, why:`genre(s) ${blocked.join(", ")} already seeded`}); }
+    else { r.g.forEach(g => taken.add(g)); picks++; walk.push({...r, pick:true, why:`seed #${picks}`}); }
+  }
+  return walk;
+}
+const WALK = seedWalk();
+const SEEDS = WALK.filter(w => w.pick);
+const fySet = new Set(FOR_YOU.map(x => x.t));
+const dedupLog = [];
+const BYW_ROWS = SEEDS.map((s, i) => {
+  const cands = BYW_POOL[i].filter(c => {
+    if(fySet.has(c.t)){ dedupLog.push(`${c.t} kept in For You, dropped from Because You Watched — ${s.t}`); return false; }
+    return true;
+  });
+  return {seed:s, cands};
+});
+/* ---- render helpers ---- */
+const bg = h => `background:linear-gradient(160deg,hsl(${h},46%,32%),hsl(${h},52%,15%))`;
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+function poster(it, badge){
+  return `<div class="poster" style="${bg(it.hue ?? 210)}">${badge ? `<span class="badge">${badge}</span>` : ""}<span class="t">${esc(it.t)}</span></div>`;
+}
+function card(it, extra){ return `<div class="card">${poster(it)}${extra || ""}</div>`; }
+function rowHTML(title, cards, cls){
+  return `<div class="section ${cls||""}"><div class="rowhead">${title}</div><div class="scroller">${cards.join("")}</div></div>`;
+}
+function reasons(seed, c){
+  const sh = c.g.filter(g => seed.g.includes(g));
+  return sh.length ? [`<span class="chip">shares genre <b>${esc(sh[0])}</b></span>`] : [`<span class="chip">taste match</span>`];
+}
+/* ---- variant renderers ---- */
+function stockSections(){
+  let h = `<div style="margin-top:38px;border-top:1px solid var(--line)">`;
+  h += `<div class="section" style="margin-top:24px"><div class="rowhead">Continue watching <span class="why">stock — stays below ours</span></div><div class="scroller">`;
+  STOCK.cw.forEach(it => { h += `<div class="card">${poster(it)}<div class="progress"><i style="width:${it.p}%"></i></div></div>`; });
+  h += `</div></div>`;
+  h += `<div class="section"><div class="rowhead">Next up <span class="why">native — keeps owning episode resume</span></div><div class="scroller">`;
+  STOCK.nu.forEach(it => { h += `<div class="card">${poster(it)}<div class="cap">${esc(it.cap)}</div></div>`; });
+  h += `</div></div>`;
+  h += `<div class="section"><div class="rowhead">Recent adds</div><div class="scroller">${STOCK.ra.map(it => card(it)).join("")}</div></div>`;
+  return h + `</div>`;
+}
+function renderA(){ // "Rows on top" — plain scroller rows, the locked conservative design
+  let h = `<div class="ww-band">`;
+  h += rowHTML("For You", FOR_YOU.map(it => card(it)));
+  BYW_ROWS.forEach(({seed, cands}) => {
+    h += rowHTML(`Because You Watched — <span class="seed">${esc(seed.t)}</span>`, cands.map(it => card(it)));
+  });
+  return h + `</div>` + stockSections();
+}
+function renderB(){ // "Reason-forward" — ranked grid, seed thumbnails, chips everywhere
+  let h = `<div class="ww-band">`;
+  h += `<div class="section"><div class="rowhead">For You <span class="why">ranked by your taste profile</span></div><div class="grid">`;
+  FOR_YOU.forEach((it, i) => {
+    h += `<div class="card">${poster(it, "#" + (i + 1))}<div class="chips">${it.g.map(g => `<span class="chip">${esc(g)}</span>`).join("")}</div></div>`;
+  });
+  h += `</div></div>`;
+  BYW_ROWS.forEach(({seed, cands}) => {
+    h += `<div class="section"><div class="seedhead"><div class="seedthumb" style="${bg(seed.hue)}">${esc(seed.t)}</div><div>`;
+    h += `<div class="rowhead" style="margin:0 0 4px">Because You Watched — <span class="seed">${esc(seed.t)}</span></div>`;
+    h += `<div class="chips">${seed.g.map(g => `<span class="chip">seed genre <b>${esc(g)}</b></span>`).join("")}</div></div></div><div class="scroller">`;
+    cands.forEach(c => { h += card(c, `<div class="chips">${reasons(seed, c).join("")}</div>`); });
+    h += `</div></div>`;
+  });
+  return h + `</div>` + stockSections();
+}
+function renderC(){ // "Hero + rails" — Netflix-style hero for the #1 pick, compact rails
+  const hero = FOR_YOU[0], rest = FOR_YOU.slice(1);
+  let h = `<div class="ww-band"><div class="hero" style="${bg(hero.hue)}"><div class="veil"></div><div class="inner">`;
+  h += `<div class="kicker">Your top pick · For You</div><h1>${esc(hero.t)}</h1>`;
+  h += `<p>Matches your taste for ${esc(hero.g.join(" & ").toLowerCase())} — a heavy stretch of it lately.</p>`;
+  h += `<div class="btnrow"><button class="btn play">▶ Play</button><button class="btn ghost">＋ Watchlist</button></div>`;
+  h += `</div></div>`;
+  h += rowHTML("More For You", rest.map(it => card(it)), "rail");
+  BYW_ROWS.forEach(({seed, cands}) => {
+    h += rowHTML(`Because You Watched <span class="seed">${esc(seed.t)}</span>`, cands.map(it => card(it)), "rail");
+  });
+  return h + `</div>` + stockSections();
+}
+/* ---- state panel ---- */
+function stateHTML(v){
+  let h = `<h3>${v.name}</h3><div>${v.note}</div>`;
+  h += `<h3>Seed walk — newest-first, ≤${GENRE_CAP} seed per genre, max ${MAX_ROWS} rows, no padding</h3>`;
+  WALK.forEach(w => { h += `<div>${w.pick ? `<span class="ok">✓</span>` : `<span class="no">✗</span>`} ${esc(w.t)} — ${esc(w.why)}</div>`; });
+  h += `<h3>Rows composed</h3><div>For You — ${FOR_YOU.length} candidates, taste-ranked</div>`;
+  BYW_ROWS.forEach(({seed, cands}) => { h += `<div>Because You Watched — ${esc(seed.t)} — ${cands.length} candidates</div>`; });
+  h += `<h3>Dedup (For You wins ties)</h3>`;
+  h += dedupLog.length ? dedupLog.map(d => `<div><span class="dd">⇄</span> ${esc(d)}</div>`).join("") : `<div>no collisions this load</div>`;
+  h += `<h3>Mock watch history (newest first)</h3>`;
+  h += RECENT.map(r => `<div>· ${esc(r.t)}${r.series ? " (series)" : ""} — ${r.g.join(", ")}</div>`).join("");
+  return h;
+}
+/* ---- variant switcher ---- */
+const VARIANTS = [
+  {id:"A", name:"A · Rows on top",    note:"Plain poster rows above the stock sections — the locked, conservative design.", render:renderA},
+  {id:"B", name:"B · Reason-forward", note:"Ranked grid for For You, seed thumbnails in headings, reason chips under every card.", render:renderB},
+  {id:"C", name:"C · Hero + rails",   note:"Hero banner for the #1 For You pick, compact rails below it.", render:renderC},
+];
+let vi = 0;
+function render(){
+  const v = VARIANTS[vi];
+  document.getElementById("content").innerHTML = v.render();
+  document.getElementById("state").innerHTML = stateHTML(v);
+  document.getElementById("vlabel").textContent = v.name;
+}
+function show(i){
+  vi = (i + VARIANTS.length) % VARIANTS.length;
+  try { history.replaceState(null, "", "?variant=" + VARIANTS[vi].id); } catch(e){ /* file:// origins reject this — harmless */ }
+  render();
+}
+(function init(){
+  const q = (new URLSearchParams(location.search).get("variant") || "A").toUpperCase();
+  const start = VARIANTS.findIndex(v => v.id === q);
+  vi = start >= 0 ? start : 0;
+  document.getElementById("prev").addEventListener("click", () => show(vi - 1));
+  document.getElementById("next").addEventListener("click", () => show(vi + 1));
+  addEventListener("keydown", e => {
+    if(e.key === "ArrowLeft") show(vi - 1);
+    else if(e.key === "ArrowRight") show(vi + 1);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
