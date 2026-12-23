@@ -61,10 +61,13 @@ public static class InjectionPayloads
     /// <summary>
     /// Builds the JavaScript Injector <c>RegisterScript</c> payload: the
     /// widget as a root-relative src script. requiresAuthentication stays
-    /// false for the tracer widget (it fetches the anonymous stub endpoint and
-    /// must behave identically on every delivery path); ticket #8's widget,
-    /// which needs the authenticated Rows API, should flip this to true or
-    /// gate rendering on the auth state.
+    /// false by decision (ticket #8): the widget gates its own rendering on
+    /// the auth state it reads from localStorage (jellyfin_credentials) and
+    /// sends the MediaBrowser auth header itself, so its behavior is
+    /// identical on every delivery path — File Transformation and the direct
+    /// index.html patch have no auth-gating concept at all, and flipping this
+    /// flag would make the JSI path diverge (InjectionDeliveryTests pins
+    /// RequiresAuthentication as false).
     /// </summary>
     /// <returns>The JObject payload.</returns>
     public static JObject BuildJavaScriptInjectorPayload() => new()
