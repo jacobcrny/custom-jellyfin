@@ -46,6 +46,42 @@ scripts/validation-instance/start_and_patch.sh   # compose up + patch, idempoten
 python3 scripts/injection/apply_patch.py
 ```
 
+## Widget delivery paths (ticket #9 / issue #9)
+
+The plugin picks a delivery path at startup (logged, and observable at
+`GET /Watchwise/DeliveryStatus` — admin-only, 503 while undetermined):
+
+| path | chosen when | how the widget loads |
+| --- | --- | --- |
+| `FileTransformation` | File Transformation plugin is loaded | the plugin registers an index.html transformation via FT's `PluginInterface` (in-memory; disk untouched) |
+| `JavaScriptInjector` | JSI is loaded (FT absent or failed) | the plugin registers `/Watchwise/widget.js` via JSI's `PluginInterface` (JSI injects its loader block at request time) |
+| `DirectPatch` (floor) | neither community plugin can deliver | the plugin inserts the canonical marker block into the container's `index.html` at startup |
+
+- The status response also reports the community plugins' load states, the
+  floor-patch action, and a warning when an incompatible File Transformation
+  build was detected (never silently ignored).
+- A leftover floor patch is removed automatically when a community path is
+  active, so the widget script loads exactly once — never double-injected.
+- `scripts/injection/apply_patch.py` asks DeliveryStatus first and skips the
+  direct patch when a community path is active (`--force` to override,
+  `--unapply` to remove the patch by hand).
+- Matrix verification against the throwaway instance (each state sets up the
+  plugin directories, restarts, and asserts DeliveryStatus + served HTML +
+  logs):
+
+  ```bash
+  newgrp docker python3 scripts/injection/delivery_matrix.py          # full sequence
+  newgrp docker python3 scripts/injection/delivery_matrix.py --only ft  # single state
+  ```
+
+  States: `ft` (File Transformation 3.0.3.0, `Release-12.4.0.zip`),
+  `jsi` (JavaScript Injector 4.2.0.0, `Jellyfin.Plugin.JavaScriptInjector_12.0.0.zip`),
+  `floor` (neither installed), `incompatible-ft` (File Transformation
+  `Release-10.11.11.zip` — wrong-ABI demo), `floor-final` (cleanup; the
+  recommended resting state). Plugin zips are cached under
+  `/tmp/opencode/plugin-downloads/` and downloaded from the plugins' GitHub
+  releases when missing.
+
 ## Quick start (container already up)
 
 ```bash
