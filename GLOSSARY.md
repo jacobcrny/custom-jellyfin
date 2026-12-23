@@ -1,0 +1,29 @@
+# Custom Jellyfin Home
+
+Per-user personalized recommendation rows on the Jellyfin home screen, for web-family clients (browser, PWA, official mobile apps) on Jellyfin 12.
+
+## Language
+
+**Row**:
+A horizontal list of media items with a heading, shown on the home screen.
+_Avoid_: section (reserved for Jellyfin's own home units), collection
+
+**For You row**:
+A **Row** ranked by how well each **Candidate** matches the viewer's **Taste profile**; not anchored to a single title.
+_Avoid_: Top Picks, personalized row
+
+**Because You Watched row**:
+A **Row** of **Candidates** similar to one watched **Seed title**.
+_Avoid_: Recommendation Collection (legacy v1 mechanism), BYW row
+
+**Seed title**:
+The watched title that anchors a **Because You Watched row**.
+_Avoid_: anchor, baseline
+
+**Taste profile**:
+A weighted summary of one user's watched, favorited, and rated titles, in which older activity weighs less than recent activity.
+_Avoid_: user model, preferences
+
+**Candidate**:
+An unwatched library item eligible to appear in a **Row**.
+_Avoid_: suggestion (collides with Jellyfin's native suggestions endpoint), recommendation item
