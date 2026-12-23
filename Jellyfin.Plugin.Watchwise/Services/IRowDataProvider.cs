@@ -25,6 +25,15 @@ public sealed record RowEngineInputs(
 public interface IRowDataProvider
 {
     /// <summary>
+    /// The engine settings the provider maps from the current configuration
+    /// right now — a cheap config read with no library query. The row service
+    /// compares it against the settings a cached entry was built with, so a
+    /// settings-page save takes effect at the next read without waiting for
+    /// the nightly refresh (ticket #10).
+    /// </summary>
+    EngineSettings CurrentSettings { get; }
+
+    /// <summary>
     /// Builds the engine inputs for one user: their watch history, the
     /// candidate library they can access, and the configured engine settings.
     /// </summary>

@@ -27,6 +27,9 @@ public class PlaybackRefreshHookTests
     {
         public Dictionary<Guid, int> BuildCounts { get; } = new();
 
+        /// <summary>The fake's builds always use the engine defaults, so the fingerprint stays stable.</summary>
+        public EngineSettings CurrentSettings => EngineSettings.Default;
+
         public RowEngineInputs Build(Guid userId)
         {
             BuildCounts[userId] = BuildCounts.GetValueOrDefault(userId) + 1;

@@ -45,9 +45,12 @@ public sealed class JellyfinRowDataProvider : IRowDataProvider
     }
 
     /// <inheritdoc />
+    public EngineSettings CurrentSettings => RowSnapshotMapper.ToEngineSettings(_configuration());
+
+    /// <inheritdoc />
     public RowEngineInputs Build(Guid userId)
     {
-        var settings = RowSnapshotMapper.ToEngineSettings(_configuration());
+        var settings = CurrentSettings;
         var user = _userManager.GetUserById(userId);
         if (user is null)
         {

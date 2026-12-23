@@ -27,6 +27,9 @@ public class RowServiceTests
 
         public Dictionary<Guid, int> BuildCounts { get; } = new();
 
+        /// <summary>The settings the fake provider reports as current; tests mutate it to simulate an admin config save.</summary>
+        public EngineSettings CurrentSettings { get; set; } = EngineSettings.Default;
+
         public RowEngineInputs Build(Guid userId)
         {
             BuildCounts[userId] = BuildCounts.GetValueOrDefault(userId) + 1;
@@ -154,6 +157,43 @@ public class RowServiceTests
 
         Assert.Equal(2, provider.BuildsFor(UserA));
         Assert.Same(recomputed, service.GetRows(UserA));
+    }
+
+    [Fact]
+    public void A_config_change_invalidates_cached_rows_and_the_next_read_reflects_the_new_settings()
+    {
+        // Ticket #10: a settings-page save must take effect without waiting
+        // for the nightly refresh. The fake simulates an admin save the way
+        // the real provider experiences it: the current settings and the
+        // inputs Build would return both change together, because Build maps
+        // the new configuration.
+        var omega = new CandidateSnapshot(Guid.NewGuid(), ItemKind.Movie, "Omega", ["Sci-Fi", "Drama"], null, 8.5f);
+        var delta = Movie("Delta", 8.0f, "Sci-Fi");
+        var echo = Movie("Echo", 7.5f, "Sci-Fi");
+        var foxtrot = Movie("Foxtrot", 7.2f, "Drama");
+        var inputs = new RowEngineInputs(
+            new WatchHistorySnapshot(
+                [new PlaybackRecord(omega.Id, true, 1, 0, FixedNow.AddDays(-1))],
+                []),
+            [omega, delta, echo, foxtrot],
+            Settings(candidatesPerRow: 2));
+        var provider = Provider((UserC, inputs));
+        var service = Service(provider);
+
+        var first = service.GetRows(UserC);
+        Assert.Equal(2, first.Count); // For You + Because You Watched.
+
+        // The admin turns For You off on the settings page and saves.
+        var saved = inputs.Settings with { EnableForYou = false };
+        provider.CurrentSettings = saved;
+        provider.DataByUser[UserC] = inputs with { Settings = saved };
+
+        var second = service.GetRows(UserC);
+
+        Assert.Equal(2, provider.BuildsFor(UserC));
+        var row = Assert.Single(second);
+        Assert.Equal(Row.BecauseYouWatchedHeading("Omega"), row.Heading);
+        Assert.Equal(["Delta", "Echo"], row.Candidates.Select(candidate => candidate.Name));
     }
 
     [Fact]

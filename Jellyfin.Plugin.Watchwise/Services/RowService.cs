@@ -3,12 +3,15 @@ using Jellyfin.Plugin.Watchwise.Engine;
 namespace Jellyfin.Plugin.Watchwise.Services;
 
 /// <summary>
-/// The row service: per-user rows, cache-first. A cache miss builds the
-/// user's engine inputs at the Jellyfin boundary, assembles them with the
-/// pure engine, and stores the result under the user's id; a hit serves the
-/// cached rows without rebuilding. Recompute always rebuilds and refreshes
-/// the cache; Invalidate drops one user's entry (the post-playback hook and
-/// the nightly refresh task use it for lazy recompute).
+/// The row service: per-user rows, cache-first. A cache hit serves the
+/// cached rows only when they were built with the provider's current engine
+/// settings — a settings-page save changes the fingerprint and the next read
+/// rebuilds without waiting for the nightly refresh (ticket #10). A miss (or
+/// a fingerprint mismatch) builds the user's engine inputs at the Jellyfin
+/// boundary, assembles them with the pure engine, and stores the result under
+/// the user's id together with the settings fingerprint. Recompute always
+/// rebuilds and refreshes the cache; Invalidate drops one user's entry (the
+/// post-playback hook and the nightly refresh task use it for lazy recompute).
 /// </summary>
 /// <remarks>
 /// Every entry is keyed strictly by user id — one user's rows never mix with
@@ -35,16 +38,18 @@ public sealed class RowService
     }
 
     /// <summary>
-    /// Gets one user's rows: the cached entry when present, otherwise a
-    /// fresh build that is stored and returned.
+    /// Gets one user's rows: the cached entry when it matches the provider's
+    /// current engine settings, otherwise a fresh build that is stored and
+    /// returned. A settings-page save changes the fingerprint, so the next
+    /// read rebuilds without waiting for the nightly refresh (ticket #10).
     /// </summary>
     /// <param name="userId">The requesting user's id.</param>
     /// <returns>The user's assembled rows.</returns>
     public IReadOnlyList<Row> GetRows(Guid userId)
     {
-        if (_cache.TryGet(userId, out var rows))
+        if (_cache.TryGet(userId, out var entry) && entry.Settings.Equals(_dataProvider.CurrentSettings))
         {
-            return rows;
+            return entry.Rows;
         }
 
         return Recompute(userId);
@@ -60,7 +65,7 @@ public sealed class RowService
     {
         var inputs = _dataProvider.Build(userId);
         var rows = RowAssembler.Assemble(inputs.History, inputs.Library, inputs.Settings, _clock());
-        _cache.Set(userId, rows);
+        _cache.Set(userId, rows, inputs.Settings);
         return rows;
     }
 
