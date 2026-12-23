@@ -49,7 +49,7 @@ public class ForYouPlannerTests
         int lookbackDays = EngineSettings.DefaultLookbackDays,
         float ratingBar = EngineSettings.DefaultRatingBar,
         int candidatesPerRow = EngineSettings.DefaultCandidatesPerRow) =>
-        new(lookbackDays, ratingBar, candidatesPerRow, EngineSettings.DefaultSeedsPerGenreCap);
+        new(lookbackDays, ratingBar, candidatesPerRow, EngineSettings.DefaultSeedsPerGenreCap, EngineSettings.DefaultMaxBecauseYouWatchedRows);
 
     private static IReadOnlyList<CandidateSnapshot> Plan(
         WatchHistorySnapshot history,
