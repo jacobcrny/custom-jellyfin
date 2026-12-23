@@ -6,3 +6,4 @@ artifacts/
 *.user
 TestResults/
 .scratch/
+__pycache__/
