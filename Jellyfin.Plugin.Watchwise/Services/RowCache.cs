@@ -41,11 +41,6 @@ public sealed class RowCache
     /// </summary>
     /// <param name="userId">The user whose entry is dropped.</param>
     public void Invalidate(Guid userId) => _entries.TryRemove(userId, out _);
-
-    /// <summary>
-    /// Drops every cached entry — used by the nightly refresh task.
-    /// </summary>
-    public void InvalidateAll() => _entries.Clear();
 }
 
 /// <summary>
