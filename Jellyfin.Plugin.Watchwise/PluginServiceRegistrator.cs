@@ -22,6 +22,14 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         serviceCollection.AddSingleton<RowCache>();
+
+        // JellyfinRowDataProvider reads the plugin configuration on every
+        // row build (PlaybackRefreshHook builds the same factory inline);
+        // register it so DI can activate the provider without a restart.
+        serviceCollection.AddSingleton<Func<PluginConfiguration>>(
+            static serviceProvider => static () =>
+                Plugin.Instance?.Configuration ?? new PluginConfiguration());
+
         serviceCollection.AddSingleton<IRowDataProvider, JellyfinRowDataProvider>();
         serviceCollection.AddSingleton<RowService>();
 
