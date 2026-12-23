@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Jellyfin.Plugin.Watchwise;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Model.Serialization;
@@ -60,6 +61,24 @@ public class PluginIdentityTests
         var page = Assert.Single(plugin.GetPages());
         Assert.Equal("Watchwise", page.Name);
         Assert.Equal("Jellyfin.Plugin.Watchwise.Configuration.configPage.html", page.EmbeddedResourcePath);
+    }
+
+    [Fact]
+    public void Config_page_guid_literal_matches_plugin_id()
+    {
+        // The config page hard-codes the plugin GUID to fetch and save its
+        // configuration; a literal that drifts from Plugin.PluginId would
+        // make the page silently query the wrong plugin. Pin the served
+        // artifact — the embedded resource, not a source copy.
+        using var stream = typeof(Plugin).Assembly.GetManifestResourceStream("Jellyfin.Plugin.Watchwise.Configuration.configPage.html");
+        Assert.NotNull(stream);
+        using var reader = new StreamReader(stream!);
+        var html = reader.ReadToEnd();
+
+        var match = Regex.Match(html, @"pluginId\s*=\s*'([0-9a-fA-F-]+)'");
+        Assert.True(match.Success, "the config page must declare the plugin GUID as a literal");
+
+        Assert.Equal(Plugin.PluginId, Guid.Parse(match.Groups[1].Value));
     }
 
     /// <summary>
