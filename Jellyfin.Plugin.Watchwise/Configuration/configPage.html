@@ -66,13 +66,6 @@
     (function () {
       const pluginId = 'e81f7a1e-24ab-44b5-9d77-3e99a087fd07';
 
-      // Reflects a numeric input straight from the served configuration: the
-      // page restates no default of its own — defaults are documented in the
-      // field descriptions and the live values ride along with the config.
-      function reflectNumber(input, value) {
-        input.value = value;
-      }
-
       // Reads a numeric input back on submit; an unparseable field keeps the
       // served configuration value instead of resetting to a literal default.
       function readNumber(input, served) {
@@ -85,11 +78,15 @@
         ApiClient.getPluginConfiguration(pluginId).then(function (config) {
           document.querySelector('#EnableForYou').checked = config.EnableForYou !== false;
           document.querySelector('#EnableBecauseYouWatched').checked = config.EnableBecauseYouWatched !== false;
-          reflectNumber(document.querySelector('#MaxBecauseYouWatchedRows'), config.MaxBecauseYouWatchedRows);
-          reflectNumber(document.querySelector('#SeedsPerGenreCap'), config.SeedsPerGenreCap);
-          reflectNumber(document.querySelector('#LookbackDays'), config.LookbackDays);
-          reflectNumber(document.querySelector('#RatingBar'), config.RatingBar);
-          reflectNumber(document.querySelector('#CandidatesPerRow'), config.CandidatesPerRow);
+          // The numeric inputs are reflected straight from the served
+          // configuration: the page restates no default of its own — defaults
+          // are documented in the field descriptions and the live values ride
+          // along with the config.
+          document.querySelector('#MaxBecauseYouWatchedRows').value = config.MaxBecauseYouWatchedRows;
+          document.querySelector('#SeedsPerGenreCap').value = config.SeedsPerGenreCap;
+          document.querySelector('#LookbackDays').value = config.LookbackDays;
+          document.querySelector('#RatingBar').value = config.RatingBar;
+          document.querySelector('#CandidatesPerRow').value = config.CandidatesPerRow;
           document.querySelector('#EnablePostPlaybackRefresh').checked = config.EnablePostPlaybackRefresh === true;
           Dashboard.hideLoadingMsg();
         });
