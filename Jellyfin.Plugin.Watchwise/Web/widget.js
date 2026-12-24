@@ -65,13 +65,11 @@
     // ---- widget state ----
     // rows: parsed Rows array from the last successful fetch; null when there
     //   is nothing to render (logged out, fetch failed, or never fetched).
-    // rowsRaw: the raw JSON string, cached so re-render passes never re-parse.
     // fetchedFingerprint: credential fingerprint the cached rows belong to;
     //   a change (login, logout, user switch) triggers a re-fetch.
     // watchlist: the current user's watchlist item ids (strings) — the hero
     //   button's state.
     var rows = null;
-    var rowsRaw = null;
     var fetchedFingerprint = null;
     var watchlist = [];
 
@@ -220,7 +218,6 @@
             .then(function (response) {
                 if (response.status === 401) {
                     rows = null;
-                    rowsRaw = null;
                     return;
                 }
                 if (!response.ok) {
@@ -232,7 +229,6 @@
                 if (text === undefined) {
                     return;
                 }
-                rowsRaw = text;
                 rows = JSON.parse(text);
             });
     }
@@ -516,7 +512,6 @@
         }
         fetchedFingerprint = fingerprint;
         rows = null;
-        rowsRaw = null;
         watchlist = [];
         removeBand();
         if (!cred) {
