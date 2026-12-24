@@ -78,14 +78,19 @@ localStorage.setItem("jellyfin_credentials", JSON.stringify({
   }]
 }));
 
+// Fixture mirrors the real wire shape (RowDtoMapper output): numeric Year,
+// SortName present, no ServerId (the envelope never carries it — ticket
+// #21 AC-d — so the widget's activeServerId credentials fallback fills
+// data-serverid and the route href), and no ParentTitle (candidates are
+// Movie/Series only; Series has no parent — ADR-0001).
 var ROWS_ENVELOPE = JSON.stringify({
   Rows: [
     { Heading: "For You", Candidates: [
-        { Id: "series-001", Kind: "Series", Name: "Severance", ServerId: "server-abc", Year: "2022" },
-        { Id: "movie-001", Kind: "Movie", Name: "Arrival", ServerId: "server-abc", Year: "2016" }
+        { Id: "series-001", Kind: "Series", Name: "Severance", SortName: "Severance", Year: 2022 },
+        { Id: "movie-001", Kind: "Movie", Name: "Arrival", SortName: "Arrival", Year: 2016 }
     ]},
     { Heading: "Because You Watched \\u2014 Severance", Candidates: [
-        { Id: "series-002", Kind: "Series", Name: "Dark Matter", ServerId: "server-abc", ParentTitle: "Severance" }
+        { Id: "series-002", Kind: "Series", Name: "Dark Matter", SortName: "Dark Matter" }
     ]}
   ],
   HiddenHeadings: ["My Media"]
