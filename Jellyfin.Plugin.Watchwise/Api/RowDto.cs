@@ -27,3 +27,16 @@ public sealed record CandidateDto(
     IReadOnlyList<string> Genres,
     IReadOnlyList<string>? Persons,
     float? CommunityRating);
+
+/// <summary>
+/// The envelope <c>GET /Watchwise/Rows</c> answers with (spec #14, ticket
+/// #16): the requesting user's rows plus the admin-configured hide list, so
+/// the widget needs one round trip to render and hide stock sections.
+/// The serialized form is pinned by RowsControllerTests under the server's
+/// PascalCase JSON contract.
+/// </summary>
+/// <param name="Rows">The user's rows, For You first.</param>
+/// <param name="HiddenHeadings">The stock section headings the widget hides, one per entry.</param>
+public sealed record RowsEnvelopeDto(
+    IReadOnlyList<RowDto> Rows,
+    IReadOnlyList<string> HiddenHeadings);

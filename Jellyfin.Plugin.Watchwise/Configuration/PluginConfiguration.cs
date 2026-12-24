@@ -78,4 +78,23 @@ public class PluginConfiguration : BasePluginConfiguration
     /// branding CustomCss; when off, it removes only that block.
     /// </summary>
     public bool HideStockHomeRows { get; set; }
+
+    /// <summary>
+    /// Gets or sets the stock section headings the injected widget hides on
+    /// the home screen (spec #14, ticket #16; ADR-0002's heading match).
+    /// Server-wide and admin-only, edited on the configuration page one
+    /// heading per line; matching is the widget's job (ticket #17), and the
+    /// hide-all toggle keeps precedence when it is on. Default
+    /// ["My Media"] — the shipped experience the spec pins.
+    /// </summary>
+    /// <remarks>
+    /// The type is deliberately a string array: the server's
+    /// config store serializes with the classic
+    /// <see cref="System.Xml.Serialization.XmlSerializer"/>, which merges
+    /// into an initialized <see cref="List{T}"/> on every load (duplicates
+    /// accumulate) and cannot represent an empty list, while arrays are
+    /// replaced wholesale and a config file written before this property
+    /// existed keeps the default; the test suite pins that round-trip.
+    /// </remarks>
+    public string[] HiddenStockSectionHeadings { get; set; } = ["My Media"];
 }

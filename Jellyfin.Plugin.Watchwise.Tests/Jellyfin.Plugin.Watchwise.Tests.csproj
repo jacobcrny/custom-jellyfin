@@ -17,6 +17,10 @@
          test host needs the assemblies resolvable. -->
     <PackageReference Include="Jellyfin.Controller" Version="12.4.0" />
     <PackageReference Include="Jellyfin.Model" Version="12.4.0" />
+    <!-- The Rows API tests exercise the controller directly, so the test
+         host needs the ASP.NET Core types (ControllerBase,
+         DefaultHttpContext) the plugin excludes from its runtime assets. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <!-- The plugin references Newtonsoft.Json compile-only (the server ships
          it); delivery tests exercise the JObject payload shapes directly, so
          the test host needs its own runtime copy. -->

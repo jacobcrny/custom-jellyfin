@@ -57,6 +57,12 @@
         </div>
 
         <div class="inputContainer">
+          <label class="inputLabel inputLabel-float inputLabelUnfocused" for="HiddenStockSectionHeadings">Hidden stock section headings</label>
+          <textarea is="emby-input" class="emby-input" id="HiddenStockSectionHeadings" rows="4"></textarea>
+          <div class="fieldDescription">Stock section headings the widget hides from the home screen, one per line (default: &ldquo;My Media&rdquo;); blank lines are ignored. Matching is the rendered heading text — trimmed, case-insensitive — so a non-en-US server needs the localized heading strings. Hiding is not gated on rows being active. When the hide-all toggle above is on, its CSS already hides every stock section and this list is a harmless no-op.</div>
+        </div>
+
+        <div class="inputContainer">
           <div class="fieldDescription">
             <strong>Refresh schedule (fixed behavior, not a knob):</strong> rows recompute lazily on a cache miss, and nightly via the &ldquo;Refresh Watchwise rows&rdquo; scheduled task (default trigger 3:00 AM — adjust it under Dashboard &#8594; Scheduled Tasks, like any Jellyfin scheduled task). Saving this page invalidates cached rows, so changed settings take effect at the next home page load without waiting for the nightly refresh.
           </div>
@@ -81,6 +87,15 @@
         return Number.isNaN(parsed) ? served : parsed;
       }
 
+      // Reads the hide-list textarea back on submit: one heading per line,
+      // trimmed; blank/whitespace-only lines are dropped.
+      function readHeadingLines(textarea) {
+        return textarea.value
+          .split('\n')
+          .map(function (line) { return line.trim(); })
+          .filter(function (line) { return line !== ''; });
+      }
+
       document.querySelector('#WatchwiseConfigPage').addEventListener('pageshow', function () {
         Dashboard.showLoadingMsg();
         ApiClient.getPluginConfiguration(pluginId).then(function (config) {
@@ -97,6 +112,9 @@
           document.querySelector('#CandidatesPerRow').value = config.CandidatesPerRow;
           document.querySelector('#EnablePostPlaybackRefresh').checked = config.EnablePostPlaybackRefresh === true;
           document.querySelector('#HideStockHomeRows').checked = config.HideStockHomeRows === true;
+          // The hide list rides along with the served configuration (the || []
+          // only guards a missing property; the page restates no default).
+          document.querySelector('#HiddenStockSectionHeadings').value = (config.HiddenStockSectionHeadings || []).join('\n');
           Dashboard.hideLoadingMsg();
         });
       });
@@ -115,6 +133,7 @@
           config.CandidatesPerRow = readNumber(document.querySelector('#CandidatesPerRow'), config.CandidatesPerRow);
           config.EnablePostPlaybackRefresh = document.querySelector('#EnablePostPlaybackRefresh').checked;
           config.HideStockHomeRows = document.querySelector('#HideStockHomeRows').checked;
+          config.HiddenStockSectionHeadings = readHeadingLines(document.querySelector('#HiddenStockSectionHeadings'));
 
           ApiClient.updatePluginConfiguration(pluginId, config).then(function () {
             Dashboard.processPluginConfigurationUpdateResult();
