@@ -308,6 +308,144 @@ test("stockCardMarkup emits the full delegation attribute set per media type (§
     assert.ok(!widget.stockCardMarkup(movie, 0).includes("cardText-secondary"));
 });
 
+// Fake DOM faithful to the dom.js semantics the clones mirror: an element is
+// {classList:{contains}, getAttribute, parentNode}. parentWithClass/
+// parentWithAttribute check the element passed in FIRST, then walk up
+// parentNode, returning null at the root (dom.js:13-23, 69-82).
+function fakeElement(classNames, attributes, parentNode) {
+    return {
+        classList: {
+            contains: function (name) {
+                return classNames.indexOf(name) !== -1;
+            }
+        },
+        getAttribute: function (name) {
+            return Object.prototype.hasOwnProperty.call(attributes, name) ? attributes[name] : null;
+        },
+        parentNode: parentNode || null
+    };
+}
+
+test("parentWithClass/parentWithAttribute clones walk up ancestors faithfully (dom.js:13-23, 69-82)", () => {
+    // Ticket #20 deliverable 3: the fallback path re-implements the stock
+    // click resolution, so the two ancestor-walk helpers must match dom.js
+    // exactly — including the self-check-first order and the null-at-root
+    // termination (parentWithAttribute additionally stops when the parent
+    // has no getAttribute, dom.js:19-21).
+    const root = fakeElement(["card"], { "data-id": "card-1" });
+    const scalable = fakeElement(["cardScalable"], {}, root);
+    const button = fakeElement(["cardOverlayButton", "itemAction"], { "data-action": "play" }, scalable);
+    const icon = fakeElement(["material-icons"], {}, button);
+
+    // parentWithClass: the element passed in is checked first ...
+    assert.strictEqual(widget.parentWithClass(button, "itemAction"), button);
+    // ... then ancestors ...
+    assert.strictEqual(widget.parentWithClass(icon, "itemAction"), button);
+    assert.strictEqual(widget.parentWithClass(icon, "card"), root);
+    // ... and null at the root when no ancestor carries the class.
+    assert.strictEqual(widget.parentWithClass(root, "itemAction"), null);
+
+    // parentWithAttribute: walks up until the attribute exists ...
+    assert.strictEqual(widget.parentWithAttribute(icon, "data-id"), root);
+    // ... checks the element passed in first ...
+    assert.strictEqual(widget.parentWithAttribute(button, "data-action"), button);
+    // ... exact-value match when a value is given (dom.js:15) ...
+    assert.strictEqual(widget.parentWithAttribute(icon, "data-action", "play"), button);
+    assert.strictEqual(widget.parentWithAttribute(icon, "data-action", "link"), null);
+    // ... and null at the root.
+    assert.strictEqual(widget.parentWithAttribute(root, "data-action"), null);
+});
+
+test("resolveCardAction resolves play/link clicks to the card identity (§2.2, §2.3)", () => {
+    // shortcuts.js:404-426 flow: parentWithClass(target, 'itemAction') →
+    // data-action (walk up with parentWithAttribute when missing) →
+    // identity from the itemAction element's data-id, walking up when
+    // missing (executeAction, shortcuts.js:222-226). Watchwise cards put
+    // identity on the card root (§5.2 minimum set): the play button and the
+    // content anchor carry no data-id of their own, so resolution walks up
+    // to the root. Clicks on the button's icon span resolve through the
+    // same ancestor walk.
+    const root = fakeElement(["card"], {
+        "data-id": "movie-123",
+        "data-serverid": "server-abc",
+        "data-type": "Movie",
+        "data-isfolder": "false"
+    });
+    const scalable = fakeElement(["cardScalable"], {}, root);
+    const playButton = fakeElement(
+        ["cardOverlayButton", "cardOverlayButton-br", "itemAction"],
+        { "data-action": "play" },
+        scalable
+    );
+    const playIcon = fakeElement(["material-icons", "cardOverlayButtonIcon", "play_arrow"], {}, playButton);
+    const anchor = fakeElement(
+        ["cardImageContainer", "coveredImage", "cardContent", "itemAction", "lazy"],
+        { "data-action": "link" },
+        scalable
+    );
+
+    // Play button — clicked on the button itself or on its icon span.
+    assert.deepEqual(widget.resolveCardAction(playButton), { itemId: "movie-123", action: "play" });
+    assert.deepEqual(widget.resolveCardAction(playIcon), { itemId: "movie-123", action: "play" });
+
+    // Content anchor (§1.3 route link).
+    assert.deepEqual(widget.resolveCardAction(anchor), { itemId: "movie-123", action: "link" });
+});
+
+test("resolveCardAction: the itemAction element's own identity wins; a missing data-action walks up (§2.2)", () => {
+    // Stock's footer textActionButton carries its own identity (e.g. a
+    // Series link inside an Episode card, cardBuilder.js:393-400 / §2.4):
+    // executeAction reads data-id from the itemAction element itself
+    // (shortcuts.js:222) and never walks up when it is present.
+    const seriesRoot = fakeElement(["card"], { "data-id": "series-9", "data-type": "Episode" });
+    const episodeLink = fakeElement(
+        ["cardText", "itemAction", "textActionButton"],
+        { "data-id": "series-2", "data-action": "link" },
+        seriesRoot
+    );
+    assert.deepEqual(widget.resolveCardAction(episodeLink), { itemId: "series-2", action: "link" });
+
+    // An itemAction element with no data-action of its own: stock walks up
+    // with parentWithAttribute('data-action') (shortcuts.js:410-412) and
+    // takes the ancestor's action; identity still walks up from the
+    // itemAction element itself (shortcuts.js:222-226), not from the
+    // action element.
+    const wrapper = fakeElement(["actionWrap"], { "data-action": "play" }, seriesRoot);
+    const inner = fakeElement(["itemAction"], {}, wrapper);
+    assert.deepEqual(widget.resolveCardAction(inner), { itemId: "series-9", action: "play" });
+
+    // ... and when no ancestor carries data-action either, the action
+    // stays null (the handler treats it as "do nothing", §2.2 step 3).
+    const bare = fakeElement(["itemAction"], {}, seriesRoot);
+    assert.deepEqual(widget.resolveCardAction(bare), { itemId: "series-9", action: null });
+});
+
+test("resolveCardAction: 'none' actions pass through; non-itemAction clicks resolve to null (§2.2 step 3)", () => {
+    // shortcuts.js:418 filters ItemAction.None ('none',
+    // src_constants_itemAction.ts:16): the click never reaches
+    // executeAction. The clone returns the action as-is so the handler can
+    // apply the same filter — ticket #20 acceptance: data-action="none"
+    // controls (playstate/rating badges) never trigger a card action.
+    const root = fakeElement(["card"], { "data-id": "movie-1" });
+    const badge = fakeElement(["itemAction", "indicator"], { "data-action": "none" }, root);
+    assert.deepEqual(widget.resolveCardAction(badge), { itemId: "movie-1", action: "none" });
+
+    // A click with no itemAction ancestor (card body, footer text, rail
+    // heading) resolves to null — the fallback handler's body-click path.
+    const bodyText = fakeElement(["cardText-secondary"], {}, root);
+    assert.strictEqual(widget.resolveCardAction(bodyText), null);
+});
+
+test("resolveCardAction: unresolvable identity yields itemId null — defensive over stock (§2.3)", () => {
+    // Stock would throw here: parentWithAttribute returns null at the root
+    // and executeAction then dereferences card.getAttribute (shortcuts.js:
+    // 224-225). The clone guards. Watchwise cards always carry data-id on
+    // the root (§5.2), so this only fires on contract drift — and then the
+    // handler must not navigate rather than throw.
+    const orphan = fakeElement(["itemAction"], { "data-action": "play" });
+    assert.deepEqual(widget.resolveCardAction(orphan), { itemId: null, action: "play" });
+});
+
 // ---- Ticket #19: feature-detect + stock-row rendering (Seam A2) ----
 
 test("decideStockCardPath picks the stock path when every known stock signal is present", () => {
