@@ -15,4 +15,8 @@ owner: "jacobcrny"
 artifacts:
   - "Jellyfin.Plugin.Watchwise.dll"
 changelog: |-
-  - Plugin scaffold: loads into Jellyfin 12.4 with an empty admin config page (ticket #3)
+  - Personalized home rows: a For You row ranked by your Taste profile, plus Because You Watched rows anchored to recent viewing
+  - Widget injection with a delivery fallback chain: File Transformation, JavaScript Injector, or the direct index.html patch floor
+  - Admin config page: row toggles plus opt-in post-playback refresh and hide-stock-rows branding
+  - Optional branding CSS that hides Jellyfin's stock home rows while the widget renders (snippet also served at /Watchwise/BrandingSnippet.css for manual copying)
+  - Release packaging: tagged releases build the plugin catalog artifact via CI
