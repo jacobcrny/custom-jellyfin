@@ -77,6 +77,51 @@ public class RowSnapshotMapperTests
     }
 
     [Fact]
+    public void Movie_candidate_carries_production_year_and_sort_name()
+    {
+        // Spec #14 story 13: cards show "title and year". The year rides
+        // ProductionYear; SortName feeds the widget's data-prefix derivation
+        // (contract §1.1/§5.2: prefix = first 3 chars of SortName || Name).
+        var item = Movie("Arrival", "Sci-Fi");
+        item.ProductionYear = 2016;
+        item.SortName = "Arrival";
+
+        var candidate = RowSnapshotMapper.ToCandidate(item, null);
+
+        Assert.NotNull(candidate);
+        Assert.Equal(2016, candidate!.Year);
+        Assert.Equal("Arrival", candidate.SortName);
+    }
+
+    [Fact]
+    public void Series_candidate_carries_production_year_and_sort_name()
+    {
+        var item = Series("Severance");
+        item.ProductionYear = 2024;
+        item.SortName = "Severance";
+
+        var candidate = RowSnapshotMapper.ToCandidate(item, null);
+
+        Assert.NotNull(candidate);
+        Assert.Equal(2024, candidate!.Year);
+        Assert.Equal("Severance", candidate.SortName);
+    }
+
+    [Fact]
+    public void Missing_production_year_and_sort_name_map_to_nulls()
+    {
+        // Both fields are nullable on BaseItem; the DTO omits nulls on the
+        // wire (RowDtoMapperTests), so the widget sees no year/prefix source.
+        var item = Movie("No Metadata");
+
+        var candidate = RowSnapshotMapper.ToCandidate(item, null);
+
+        Assert.NotNull(candidate);
+        Assert.Null(candidate!.Year);
+        Assert.Null(candidate.SortName);
+    }
+
+    [Fact]
     public void Episode_never_maps_to_a_candidate()
     {
         var series = Series("Severance");

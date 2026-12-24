@@ -10,8 +10,8 @@ namespace Jellyfin.Plugin.Watchwise.Tests;
 /// from the engine records, and the serialized shape is pinned here — the
 /// Jellyfin server serves PascalCase JSON and omits nulls, so the widget's
 /// contract test asserts exactly that shape: PascalCase keys, Kind as a
-/// string ("Movie"/"Series"), Guid ids as strings, null Persons/rating
-/// omitted.
+/// string ("Movie"/"Series"), Guid ids as strings, null Persons/rating/
+/// Year/SortName omitted.
 /// </summary>
 public class RowDtoMapperTests
 {
@@ -83,6 +83,49 @@ public class RowDtoMapperTests
 
         // Null Persons is omitted, not serialized as null.
         Assert.False(candidate.ContainsKey("Persons"));
+    }
+
+    [Fact]
+    public void Year_and_sort_name_are_carried_when_present()
+    {
+        // Spec #14 story 13: the wire carries the year (ProductionYear) and
+        // the sort name (prefix source, contract §1.1/§5.2) alongside the
+        // existing facts.
+        var candidate = new CandidateSnapshot(
+            Guid.NewGuid(), ItemKind.Movie, "Arrival", ["Sci-Fi"], null, null, 2016, "Arrival");
+
+        var dto = RowDtoMapper.ToDto(new Row("H", [candidate]));
+
+        var mapped = Assert.Single(dto.Candidates);
+        Assert.Equal(2016, mapped.Year);
+        Assert.Equal("Arrival", mapped.SortName);
+    }
+
+    [Fact]
+    public void Serialized_shape_carries_year_and_sort_name_under_pascal_case_keys()
+    {
+        var candidate = new CandidateSnapshot(
+            Guid.NewGuid(), ItemKind.Series, "Severance", ["Thriller"], null, 8.7f, 2024, "Severance");
+
+        var json = JsonSerializer.Serialize(RowDtoMapper.ToDto(new Row("H", [candidate])), ServerJsonOptions);
+        var node = JsonNode.Parse(json)!.AsObject()["Candidates"]!.AsArray()[0]!.AsObject();
+
+        // The server's JSON contract: PascalCase keys, non-null values present.
+        Assert.Equal(2024, node["Year"]!.GetValue<int>());
+        Assert.Equal("Severance", node["SortName"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Null_year_and_sort_name_are_omitted_from_the_serialized_shape()
+    {
+        var candidate = new CandidateSnapshot(Guid.NewGuid(), ItemKind.Movie, "No Metadata", []);
+
+        var json = JsonSerializer.Serialize(RowDtoMapper.ToDto(new Row("H", [candidate])), ServerJsonOptions);
+        var node = JsonNode.Parse(json)!.AsObject()["Candidates"]!.AsArray()[0]!.AsObject();
+
+        // Nulls stay omitted, exactly like Persons/CommunityRating.
+        Assert.False(node.ContainsKey("Year"));
+        Assert.False(node.ContainsKey("SortName"));
     }
 
     [Fact]
