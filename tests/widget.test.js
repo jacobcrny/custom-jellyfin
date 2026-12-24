@@ -13,3 +13,13 @@ test("hueFor is deterministic: the same title always maps to the same hue", () =
     assert.strictEqual(widget.hueFor("Severance"), widget.hueFor("Severance"));
     assert.strictEqual(widget.hueFor("Severance"), widget.hueFor("Severance"), "stable across repeated calls");
 });
+
+test("gradientFor builds the expected CSS gradient shape for a hue", () => {
+    // Expected literal written from the widget's documented tile gradient
+    // (ticket #15 acceptance: pin the output shape), not recomputed via the
+    // function under test.
+    assert.strictEqual(
+        widget.gradientFor(120),
+        "linear-gradient(160deg,hsl(120,46%,32%),hsl(120,52%,15%))"
+    );
+});
