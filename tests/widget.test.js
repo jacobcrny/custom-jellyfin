@@ -87,3 +87,15 @@ test("headingMatches is a case-insensitive exact match", () => {
     assert.strictEqual(widget.headingMatches(["My Media"], "Next Up"), false);
     assert.strictEqual(widget.headingMatches([], "My Media"), false);
 });
+
+test("headingMatches trims whitespace on both sides", () => {
+    // Normalisation contract from spec #14 / ADR-0002: trim whitespace on
+    // both sides before comparing — the rendered heading may carry padding,
+    // and so may the admin's hide-list entries.
+    assert.strictEqual(widget.headingMatches(["My Media"], "  My Media  "), true);
+    assert.strictEqual(widget.headingMatches(["My Media"], "\tMy Media\n"), true);
+    assert.strictEqual(widget.headingMatches(["  My Media "], "My Media"), true);
+    assert.strictEqual(widget.headingMatches(["My Media"], "My Media "), true);
+    // Trimming must not loosen the match into a substring match.
+    assert.strictEqual(widget.headingMatches(["My Media"], " My Movies "), false);
+});
