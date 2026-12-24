@@ -34,6 +34,18 @@
  * per-user and idempotent). v1 renders no watchlist row; the toggle is
  * the whole feature.
  *
+ * Card rendering (ticket #19 / ADR-0002): row cards render through the
+ * stock portrait-card markup builder (stockCardMarkup, ticket #18) inside
+ * the stock row container (<div is="emby-itemscontainer" class="itemsContainer
+ * …">, contract note §3.3/§2.1), so cards inherit stock sizing, shape,
+ * margins, radius, and hover. A runtime feature-detect probes the known
+ * stock signals (the emby-itemscontainer upgrade adds the itemsContainer
+ * class via createdCallback, §5.1; the cardBox/cardScalable/
+ * cardPadder-portrait classes are styled by the stock stylesheet, §4). If
+ * the probe fails — a jellyfin-web upgrade changed the card contract — the
+ * widget falls back to its built-in card styling (a §4-derived CSS subset)
+ * and logs a warning for the admin, so the home never shows unstyled tiles.
+ *
  * Branding-CSS gating (issue #11): while the band renders at least one row,
  * the widget adds the class watchwise-rows-active to the sections container
  * and removes it whenever nothing renders (logged out, empty Rows, fetch
@@ -443,44 +455,72 @@
             });
     }
 
-    // One rail card: poster tile with the item's Primary image over the
-    // title-hashed gradient. If the image endpoint fails (locked-down
-    // instances can require auth for images), the img is dropped on error
-    // and the gradient tile remains — the tile never renders empty.
-    function buildPosterCard(candidate) {
-        var card = document.createElement("div");
-        card.className = "ww-card";
+    // Ticket #19: DOM-side feature-detect probe. Collects the known stock
+    // signals as plain data; the stock-vs-fallback decision is the pure
+    // decideStockCardPath's job, so the harness can pin it without a DOM.
+    // Signals (contract note §5.4 checklist):
+    // - itemsContainerUpgraded (§5.1): stock rows are built via innerHTML
+    //   with is="emby-itemscontainer" (libraryTiles.ts:22); createdCallback
+    //   adds the itemsContainer class when the element upgrades
+    //   (emby-itemscontainer.js:270-272). A probe element that never gains
+    //   the class means registration is missing or the polyfill did not
+    //   upgrade it.
+    // - cardBox / cardScalable / cardPadderPortrait (§4): the stock card
+    //   contract classes are styled by the stock stylesheet; probed by
+    //   comparing a scratch element against an unclassed control.
+    function probeStockCardSignals() {
+        var signals = {
+            itemsContainerUpgraded: false,
+            cardBox: false,
+            cardScalable: false,
+            cardPadderPortrait: false
+        };
+        if (!document.body) {
+            return signals;
+        }
 
-        var poster = document.createElement("div");
-        poster.className = "ww-poster";
-        poster.style.background = gradientFor(hueFor(candidate.Name));
+        var host = document.createElement("div");
+        host.innerHTML = '<div is="emby-itemscontainer"></div>';
+        var upgradeProbe = host.firstChild;
+        document.body.appendChild(host);
+        signals.itemsContainerUpgraded = upgradeProbe.classList.contains("itemsContainer");
+        host.remove();
 
-        var img = document.createElement("img");
-        img.className = "ww-poster-img";
-        img.alt = "";
-        img.addEventListener("error", function () {
-            img.remove();
-        });
-        img.src = itemImage(candidate.Id, "Primary");
-        poster.appendChild(img);
-
-        var title = document.createElement("span");
-        title.className = "ww-poster-title";
-        title.textContent = candidate.Name;
-        poster.appendChild(title);
-
-        card.appendChild(poster);
-        card.addEventListener("click", function () {
-            openDetail(candidate.Id);
-        });
-        return card;
+        signals.cardBox = cssClassIsStyled("cardBox", "margin");
+        signals.cardScalable = cssClassIsStyled("cardScalable", "position");
+        signals.cardPadderPortrait = cssClassIsStyled("cardPadder-portrait", "padding-bottom");
+        return signals;
     }
 
-    // One compact rail: heading + horizontally scrolling poster cards. The
-    // heading is rendered verbatim (textContent), so the engine's
+    // §4 probe helper: compares the computed style of a scratch element
+    // carrying className against an unclassed control; a difference means
+    // the stock stylesheet styles the class (the class names are the stable
+    // contract, the values are version-specific — §4).
+    function cssClassIsStyled(className, property) {
+        var styled = document.createElement("div");
+        var control = document.createElement("div");
+        styled.className = className;
+        document.body.appendChild(styled);
+        document.body.appendChild(control);
+        var value = window.getComputedStyle(styled).getPropertyValue(property);
+        var controlValue = window.getComputedStyle(control).getPropertyValue(property);
+        styled.remove();
+        control.remove();
+        return value !== controlValue;
+    }
+
+    // One compact rail: heading + a row of stock portrait cards. The heading
+    // is rendered verbatim (textContent), so the engine's
     // "Because You Watched — {Seed title}" format (em dash U+2014) reaches
     // the screen untouched.
-    function buildRail(headingText, candidates) {
+    //
+    // Ticket #19 deliverable 1: the cards render through the stock markup
+    // builder (stockCardMarkup, ticket #18) inside the stock row container
+    // (§3.3 overflow variant minus the emby-scroller parent, §2.1), so they
+    // inherit stock sizing, shape, margins, radius, and hover. On the drift
+    // path (§5.1) the same markup renders in a plain container styled by the
+    // widget's own §4-derived CSS subset.
+    function buildRail(headingText, candidates, renderMode) {
         var rail = document.createElement("div");
         rail.className = "ww-rail";
 
@@ -489,12 +529,36 @@
         heading.textContent = headingText;
         rail.appendChild(heading);
 
-        var scroller = document.createElement("div");
-        scroller.className = "ww-scroller";
-        candidates.forEach(function (candidate) {
-            scroller.appendChild(buildPosterCard(candidate));
-        });
-        rail.appendChild(scroller);
+        var cardsHtml = candidates.map(function (candidate, index) {
+            return stockCardMarkup(candidate, index);
+        }).join("");
+        var containerHost = document.createElement("div");
+        containerHost.innerHTML = rowContainerMarkup(renderMode, cardsHtml);
+        var container = containerHost.firstChild;
+        rail.appendChild(container);
+
+        if (renderMode === "fallback") {
+            // Boundary with ticket #20: the full shortcuts.onClick clone for
+            // the fallback container is #20's work. Until then the widget's
+            // own navigation keeps cards from becoming dead zones (user
+            // story 18): a click anywhere on a card opens its detail page
+            // through openDetail — the same hash route the stock anchor href
+            // carries (§1.3). preventDefault keeps openDetail the single
+            // navigation authority.
+            container.addEventListener("click", function (event) {
+                var target = event.target;
+                var card = target && target.closest ? target.closest(".card") : null;
+                if (!card) {
+                    return;
+                }
+                var itemId = card.getAttribute("data-id");
+                if (!itemId) {
+                    return;
+                }
+                event.preventDefault();
+                openDetail(itemId);
+            });
+        }
         return rail;
     }
 
@@ -572,9 +636,18 @@
     // candidates exists), a "More For You" rail for the remaining For You
     // candidates (only when at least one remains), and one rail per
     // Because You Watched Row with the engine's heading verbatim.
+    //
+    // Ticket #19: the card render path is decided once per band build from a
+    // runtime probe of the known stock signals (contract note §5.4); on the
+    // drift path the admin warning is logged (deliverable 3).
     function buildBand(rowsData) {
         var band = document.createElement("div");
         band.className = ROW_CLASS;
+
+        var renderMode = decideStockCardPath(probeStockCardSignals());
+        if (renderMode === "fallback") {
+            console.warn(fallbackWarning);
+        }
 
         var forYou = null;
         var otherRows = [];
@@ -589,12 +662,12 @@
         if (forYou && forYou.Candidates && forYou.Candidates.length > 0) {
             band.appendChild(buildHero(forYou.Candidates[0], readCredentials()));
             if (forYou.Candidates.length > 1) {
-                band.appendChild(buildRail("More For You", forYou.Candidates.slice(1)));
+                band.appendChild(buildRail("More For You", forYou.Candidates.slice(1), renderMode));
             }
         }
         otherRows.forEach(function (row) {
             if (row.Candidates && row.Candidates.length > 0) {
-                band.appendChild(buildRail(row.Heading, row.Candidates));
+                band.appendChild(buildRail(row.Heading, row.Candidates, renderMode));
             }
         });
         return band;
@@ -602,7 +675,10 @@
 
     // Widget styling, scoped under the marker class and prefixed ww- so it
     // never collides with jellyfin-web's own classes (the stock home units
-    // own .section/.verticalSection). Mirrors prototype variant C.
+    // own .section/.verticalSection). Mirrors prototype variant C. The
+    // ticket #19 drift subset (fallbackCardCss) rides along: its rules are
+    // scoped under the fallback container marker, so they only engage when
+    // the feature-detect probe failed and the stock stylesheet is absent.
     function ensureStyle() {
         if (document.getElementById(STYLE_ID)) {
             return;
@@ -624,13 +700,7 @@
             ".watchwiseRow .ww-btn-watchlist{background:rgba(255,255,255,.14);color:#fff}" +
             ".watchwiseRow .ww-rail{margin:30px 0}" +
             ".watchwiseRow .ww-rail-heading{font-size:1.06rem;font-weight:600;margin:0 2px 10px}" +
-            ".watchwiseRow .ww-scroller{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:4px 2px}" +
-            ".watchwiseRow .ww-scroller::-webkit-scrollbar{display:none}" +
-            ".watchwiseRow .ww-card{flex:0 0 112px;width:112px;cursor:pointer}" +
-            ".watchwiseRow .ww-poster{position:relative;aspect-ratio:2/3;border-radius:6px;overflow:hidden;display:flex;align-items:flex-end;padding:8px;transition:transform .12s ease,box-shadow .12s ease}" +
-            ".watchwiseRow .ww-card:hover .ww-poster{transform:translateY(-3px);box-shadow:0 8px 18px rgba(0,0,0,.45)}" +
-            ".watchwiseRow .ww-poster-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}" +
-            ".watchwiseRow .ww-poster-title{position:relative;font-size:.7rem;font-weight:600;line-height:1.2;text-shadow:0 1px 3px rgba(0,0,0,.7)}";
+            fallbackCardCss();
         document.head.appendChild(style);
     }
 
