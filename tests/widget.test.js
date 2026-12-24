@@ -209,6 +209,23 @@ test("rowContainerMarkup builds the stock overflow-row container (contract §3.3
     assert.ok(markup.endsWith("</div>"), "container must be closed");
 });
 
+test("rowContainerMarkup falls back to a plain itemsContainer div when the probe fails (§5.1)", () => {
+    // Contract note §5.1: when the emby-itemscontainer upgrade probe fails,
+    // fall back to a plain <div class="itemsContainer"> + Watchwise-owned
+    // listener. Ticket #19 deliverable 3: the drift path must never depend
+    // on the stock custom element (it may be unregistered/renamed — the very
+    // drift the probe detected).
+    const markup = widget.rowContainerMarkup("fallback", '<div class="card"></div>');
+
+    // Plain div: no is="emby-itemscontainer" host attribute.
+    assert.ok(!markup.includes("emby-itemscontainer"), "fallback container must not use the stock custom element");
+    assert.match(markup, /^<div /);
+    // The stock flex-layout class still applies (card.scss:33-35).
+    assert.match(markup, /class="itemsContainer/);
+    assert.ok(markup.includes('<div class="card"></div>'), "cards must be inside the container");
+    assert.ok(markup.endsWith("</div>"), "container must be closed");
+});
+
 test("stockCardMarkup escapes special characters in text and attribute contexts (§1.8)", () => {
     // Contract §1.8 (lines 305-311): escape-html set is " ' & < >
     // All dynamic text/attribute values must be escaped.
