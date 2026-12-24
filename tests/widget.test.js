@@ -684,6 +684,17 @@ test("rowContainerMarkup falls back to a plain itemsContainer div when the probe
     assert.ok(markup.endsWith("</div>"), "container must be closed");
 });
 
+test("rowContainerMarkup degrades an unknown mode to the fallback container (review S8)", () => {
+    // S8: decideStockCardPath can only return "stock"/"fallback", but the
+    // guard keeps the contract explicit — an unknown mode must never yield
+    // undefined markup for innerHTML, and it degrades to the safe side: the
+    // fallback container (Watchwise-owned styling, no stock dependency).
+    const markup = widget.rowContainerMarkup("nonsense", '<div class="card"></div>');
+    assert.ok(markup, "unknown mode must not return undefined");
+    assert.match(markup, /class="itemsContainer ww-fallback"/);
+    assert.ok(!markup.includes("emby-itemscontainer"), "unknown mode must not use the stock custom element");
+});
+
 test("the drift path ships a §4-derived CSS subset and a Watchwise-prefixed admin warning", () => {
     // Ticket #19 deliverable 3: when the probe fails, render with
     // Watchwise-owned CSS approximating the stock look (values derived from
