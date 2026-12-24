@@ -23,3 +23,41 @@ test("gradientFor builds the expected CSS gradient shape for a hue", () => {
         "linear-gradient(160deg,hsl(120,46%,32%),hsl(120,52%,15%))"
     );
 });
+
+test("stockCardMarkup emits the skeleton structure for a movie card (contract §1.1)", () => {
+    // Expected markup from /tmp/opencode/watchwise-v020-card-contract.md §1.1 (lines 56-84)
+    // and §5.3 field mapping (Kind→data-type, Id→data-id, Name→title line).
+    const candidate = {
+        Id: "movie-123",
+        Kind: "Movie",
+        Name: "Severance",
+        ServerId: "server-abc"
+    };
+
+    const markup = widget.stockCardMarkup(candidate, 0);
+
+    // Outer div contract (§1.2 attribute table)
+    assert.match(markup, /data-index="0"/);
+    assert.match(markup, /data-isfolder="false"/);
+    assert.match(markup, /data-serverid="server-abc"/);
+    assert.match(markup, /data-id="movie-123"/);
+    assert.match(markup, /data-type="Movie"/);
+    assert.match(markup, /data-mediatype="Video"/);
+    assert.match(markup, /data-prefix="SEV"/);  // First 3 chars of Name, uppercased
+    assert.match(markup, /class="card portraitCard card-hoverable card-withuserdata"/);
+
+    // Structure (§1.1 skeleton)
+    assert.match(markup, /<div class="cardBox cardBox-bottompadded">/);
+    assert.match(markup, /<div class="cardScalable">/);
+    assert.match(markup, /<div class="cardPadder cardPadder-portrait"><\/div>/);
+
+    // Content anchor (§1.3)
+    assert.match(markup, /href="#\/details\?id=movie-123&amp;serverId=server-abc"/);
+    assert.match(markup, /data-action="link"/);
+    assert.match(markup, /class="cardImageContainer coveredImage cardContent itemAction lazy"/);
+    assert.match(markup, /aria-label="Severance"/);
+
+    // Footer text lines (§1.4)
+    assert.match(markup, /<div class="cardFooter cardFooter-transparent">/);
+    assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
+});
