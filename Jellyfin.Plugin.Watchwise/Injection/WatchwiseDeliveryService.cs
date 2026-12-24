@@ -473,20 +473,18 @@ public sealed class WatchwiseDeliveryService : IHostedService
 
             if (apply)
             {
-                if (html.Contains(FtRowInjector.BeginMarker, StringComparison.Ordinal)
-                    || html.Contains(FtRowInjector.WidgetScriptTag, StringComparison.Ordinal))
+                var (outcome, patched) = FtRowInjector.InsertBeforeCloseBody(html);
+                if (outcome == InsertOutcome.AlreadyPresent)
                 {
                     return FloorPatchState.AlreadyApplied;
                 }
 
-                var closeIndex = html.IndexOf(FtRowInjector.CloseBody, StringComparison.Ordinal);
-                if (closeIndex < 0)
+                if (outcome == InsertOutcome.NoAnchor)
                 {
                     _logger.LogWarning("[Watchwise] '{IndexPath}' has no {CloseBody} anchor; the direct patch floor was skipped.", indexPath, FtRowInjector.CloseBody);
                     return FloorPatchState.SkippedNoCloseBody;
                 }
 
-                var patched = string.Concat(html.AsSpan(0, closeIndex), FtRowInjector.InjectionBlock, html.AsSpan(closeIndex));
                 File.WriteAllText(indexPath, patched);
                 _logger.LogInformation("[Watchwise] Inserted the widget injection block into '{IndexPath}' (direct patch floor).", indexPath);
                 return FloorPatchState.Applied;

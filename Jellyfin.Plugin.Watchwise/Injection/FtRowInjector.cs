@@ -54,20 +54,52 @@ public static class FtRowInjector
             return null;
         }
 
-        if (contents.Contains(BeginMarker, StringComparison.Ordinal)
-            || contents.Contains(WidgetScriptTag, StringComparison.Ordinal))
+        return InsertBeforeCloseBody(contents).Html;
+    }
+
+    /// <summary>
+    /// The single insertion walk shared by the File Transformation callback
+    /// (<see cref="TransformIndexHtml"/>) and the direct patch floor
+    /// (<see cref="WatchwiseDeliveryService"/>): marker check, then insert
+    /// <see cref="InjectionBlock"/> before the first <see cref="CloseBody"/>
+    /// anchor. Marker-aware (content that already carries the block — or even
+    /// the bare script tag — is left unchanged, so the chain can never
+    /// double-inject) and anchor-aware (HTML without a closing body tag is
+    /// returned unchanged).
+    /// </summary>
+    /// <param name="html">The index.html content to patch.</param>
+    /// <returns>The outcome plus the patched (or unchanged) HTML.</returns>
+    public static (InsertOutcome Outcome, string Html) InsertBeforeCloseBody(string html)
+    {
+        if (html.Contains(BeginMarker, StringComparison.Ordinal)
+            || html.Contains(WidgetScriptTag, StringComparison.Ordinal))
         {
-            return contents;
+            return (InsertOutcome.AlreadyPresent, html);
         }
 
-        var closeIndex = contents.IndexOf(CloseBody, StringComparison.Ordinal);
+        var closeIndex = html.IndexOf(CloseBody, StringComparison.Ordinal);
         if (closeIndex < 0)
         {
-            return contents;
+            return (InsertOutcome.NoAnchor, html);
         }
 
-        return string.Concat(contents.AsSpan(0, closeIndex), InjectionBlock, contents.AsSpan(closeIndex));
+        return (InsertOutcome.Inserted, string.Concat(html.AsSpan(0, closeIndex), InjectionBlock, html.AsSpan(closeIndex)));
     }
+}
+
+/// <summary>
+/// The outcome of <see cref="FtRowInjector.InsertBeforeCloseBody"/>.
+/// </summary>
+public enum InsertOutcome
+{
+    /// <summary>The injection block was inserted before the closing body tag.</summary>
+    Inserted,
+
+    /// <summary>The HTML already carries the injection block (or the bare widget script tag).</summary>
+    AlreadyPresent,
+
+    /// <summary>The HTML has no closing body tag anchor to insert before.</summary>
+    NoAnchor,
 }
 
 /// <summary>
