@@ -368,10 +368,11 @@
     // .3em .3em .5em .3em footer padding, .06em 2px text padding, scale(1.07)
     // hover approximation, 33.33%/25%/20%/16.67% portrait widths. Every rule
     // is scoped under the .watchwiseRow band marker so it cannot leak into
-    // the stock home. Deliberately omitted: the overlay-container/FAB rows
-    // (the current card markup emits no overlay — ticket #20 owns the play
-    // overlay) and the show-focus rows (TV keyboard-nav states the desktop
-    // band never emits).
+    // the stock home. Ticket #20 adds the play-overlay button rules (the
+    // button is emitted in both render modes, §1.6 mobile variant); still
+    // omitted: the hover-menu/FAB rows (Watchwise never emits the desktop
+    // hover-menu variant — §1.6 decision) and the show-focus rows (TV
+    // keyboard-nav states the desktop band never emits).
     function fallbackCardCss() {
         return [
             // Row layout (§4 "Row layout"): the fallback container is a plain
@@ -415,7 +416,24 @@
             // it on :focus with show-animation; the desktop fallback
             // approximates it on :hover.
             ".watchwiseRow .ww-fallback .card>.cardBox{transition:transform .2s ease-out}",
-            ".watchwiseRow .ww-fallback .card:hover>.cardBox{transform:scale(1.07)}"
+            ".watchwiseRow .ww-fallback .card:hover>.cardBox{transform:scale(1.07)}",
+            // Play overlay button (ticket #20, §1.6 mobile variant — emitted
+            // in both render modes). Values from §4 / the compiled v12.4
+            // bundle: button base colour + padding + z-index
+            // (card.scss:445-456), absolute bottom-right position
+            // (card.scss:458-466), dark icon circle (card.scss:471-481).
+            // The chrome reset (border/background/cursor) stands in for the
+            // paper-icon-button-light element styles the drift path cannot
+            // reach (compiled bundle: background:transparent;border:0;
+            // cursor:pointer) — without it the UA default button chrome
+            // shows. The glyph rules (font-family + ligatures) come from the
+            // .material-icons chunk rule (stock-1133.css); declaring them
+            // here keeps the play_arrow glyph correct even if that chunk
+            // drifts too (if the font itself is absent, the literal text
+            // "play_arrow" degrades gracefully).
+            ".watchwiseRow .ww-fallback .cardOverlayButton{color:rgba(255,255,255,.76);margin:0;padding:.75em;z-index:1;font-size:88%;border:0;background:transparent;cursor:pointer}",
+            ".watchwiseRow .ww-fallback .cardOverlayButton-br{position:absolute;bottom:0;right:0}",
+            ".watchwiseRow .ww-fallback .cardOverlayButtonIcon{background-color:rgba(0,0,0,.7);border-radius:100em;width:1.5em;height:1.5em;display:flex;align-items:center;justify-content:center;font-size:1.6695652174em;font-family:Material Icons;line-height:1;white-space:nowrap;font-feature-settings:'liga';-webkit-font-feature-settings:'liga'}"
         ].join("\n");
     }
 
