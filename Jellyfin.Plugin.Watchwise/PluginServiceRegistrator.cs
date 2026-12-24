@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.Watchwise.Adapter;
+using Jellyfin.Plugin.Watchwise.Branding;
 using Jellyfin.Plugin.Watchwise.Configuration;
 using Jellyfin.Plugin.Watchwise.Injection;
 using Jellyfin.Plugin.Watchwise.Services;
@@ -63,5 +64,14 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<WatchwiseDeliveryService>();
         serviceCollection.AddSingleton<IHostedService>(serviceProvider =>
             serviceProvider.GetRequiredService<WatchwiseDeliveryService>());
+
+        // The branding-CSS sync (issue #11): converges the hide-stock-rows
+        // marker block inside the server's branding CustomCss at startup and
+        // on every plugin configuration save. IServerConfigurationManager is
+        // registered by the server; the service subscribes to
+        // Plugin.ConfigurationSaved itself when it starts.
+        serviceCollection.AddSingleton<BrandingSyncService>();
+        serviceCollection.AddSingleton<IHostedService>(serviceProvider =>
+            serviceProvider.GetRequiredService<BrandingSyncService>());
     }
 }

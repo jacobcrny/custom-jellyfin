@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.Watchwise.Branding;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,7 +11,9 @@ namespace Jellyfin.Plugin.Watchwise.Web;
 /// served files. The direct index.html patch
 /// (scripts/injection/apply_patch.py) loads it with a script tag; see
 /// injection-helpers.md for why embedded-resource delivery is the most
-/// self-contained option.
+/// self-contained option. Also serves the hide-stock-rows Branding-CSS
+/// snippet (<see cref="BrandingCssBlock.Block"/>) for admins who want to
+/// paste it into the server branding CSS by hand (issue #11).
 /// </summary>
 [ApiController]
 [Route("Watchwise")]
@@ -43,5 +46,21 @@ public class WidgetController : ControllerBase
         // reasoning as the JavaScript Injector plugin's asset endpoints).
         Response.Headers.CacheControl = "no-cache";
         return new FileStreamResult(stream, "application/javascript");
+    }
+
+    /// <summary>
+    /// Gets the hide-stock-rows Branding-CSS snippet: the exact marker block
+    /// <see cref="BrandingSyncService"/> writes into the server branding CSS
+    /// when the plugin's Hide Stock Home Rows toggle is on. Anonymous on
+    /// purpose — CSS carries no user data — so an admin can copy it into the
+    /// branding CSS by hand (Dashboard &#8594; General &#8594; Branding)
+    /// without enabling the plugin's automatic sync (issue #11).
+    /// </summary>
+    /// <returns>The canonical snippet, byte-identical to the synced block.</returns>
+    [HttpGet("BrandingSnippet.css")]
+    public ActionResult GetBrandingSnippet()
+    {
+        Response.Headers.CacheControl = "no-cache";
+        return Content(BrandingCssBlock.Block, "text/css");
     }
 }
