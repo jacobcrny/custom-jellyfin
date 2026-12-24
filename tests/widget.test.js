@@ -158,6 +158,38 @@ test("decideStockCardPath picks the stock path when every known stock signal is 
     assert.strictEqual(widget.decideStockCardPath(probe), "stock");
 });
 
+test("decideStockCardPath falls back when any known stock signal is missing", () => {
+    // Ticket #19 AC: "absence falls back to built-in styling + admin warning
+    // log". Drift policy (ADR-0002): a jellyfin-web upgrade that removes or
+    // renames the contract classes must not leave unstyled tiles.
+    const allPresent = {
+        itemsContainerUpgraded: true,
+        cardBox: true,
+        cardScalable: true,
+        cardPadderPortrait: true
+    };
+    const signalKeys = Object.keys(allPresent);
+    for (const key of signalKeys) {
+        const drifted = Object.assign({}, allPresent);
+        drifted[key] = false; // simulated drift: this signal absent
+        assert.strictEqual(
+            widget.decideStockCardPath(drifted),
+            "fallback",
+            "missing " + key + " must fall back"
+        );
+        const absent = Object.assign({}, allPresent);
+        delete absent[key]; // signal not even reported by the probe
+        assert.strictEqual(
+            widget.decideStockCardPath(absent),
+            "fallback",
+            "absent " + key + " must fall back"
+        );
+    }
+    // Defensive: an unreadable probe (no DOM signals at all) also falls back.
+    assert.strictEqual(widget.decideStockCardPath(null), "fallback");
+    assert.strictEqual(widget.decideStockCardPath(undefined), "fallback");
+});
+
 test("stockCardMarkup escapes special characters in text and attribute contexts (§1.8)", () => {
     // Contract §1.8 (lines 305-311): escape-html set is " ' & < >
     // All dynamic text/attribute values must be escaped.
