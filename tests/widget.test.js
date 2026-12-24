@@ -68,3 +68,22 @@ test("parseRowsEnvelope rejects a response that is not the envelope", () => {
     assert.throws(() => widget.parseRowsEnvelope(JSON.stringify({ Rows: "nope", HiddenHeadings: ["My Media"] })));
     assert.throws(() => widget.parseRowsEnvelope(JSON.stringify({ Rows: [], HiddenHeadings: "My Media" })));
 });
+
+test("headingMatches is a case-insensitive exact match", () => {
+    // Matching contract from spec #14 / ADR-0002: heading text is the only
+    // stable section identity, and matching is an exact match (never
+    // substring or slot-position based), case-insensitive. Expected values
+    // come from the spec's default hide list entry, not from the code.
+    assert.strictEqual(widget.headingMatches(["My Media"], "My Media"), true);
+    assert.strictEqual(widget.headingMatches(["My Media"], "my media"), true);
+    assert.strictEqual(widget.headingMatches(["My Media"], "MY MEDIA"), true);
+    assert.strictEqual(widget.headingMatches(["Next Up"], "Next Up"), true);
+    // Exact match, not substring/prefix: a "My Movies" heading must not be
+    // hidden by the "My Media" entry.
+    assert.strictEqual(widget.headingMatches(["My Media"], "My Movies"), false);
+    assert.strictEqual(widget.headingMatches(["My Media"], "Media"), false);
+    assert.strictEqual(widget.headingMatches(["My Media"], "My"), false);
+    // A heading off the hide list stays visible; an empty list hides nothing.
+    assert.strictEqual(widget.headingMatches(["My Media"], "Next Up"), false);
+    assert.strictEqual(widget.headingMatches([], "My Media"), false);
+});
