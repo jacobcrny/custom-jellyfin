@@ -139,6 +139,65 @@
         return "linear-gradient(160deg,hsl(" + hue + ",46%,32%),hsl(" + hue + ",52%,15%))";
     }
 
+    // Escape HTML special characters per jellyfin-web's escape-html set (§1.8):
+    // " ' & < >
+    function escapeHtml(text) {
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    // Ticket #18: stock portrait-card markup builder (pure function).
+    // Emits the skeleton from /tmp/opencode/watchwise-v020-card-contract.md §1.1
+    // (lines 56-84) for desktop web. The candidate carries Id, Kind ("Movie"|"Series"),
+    // Name, and ServerId; Year/ParentTitle/Image are planned additions (§5.3).
+    function stockCardMarkup(candidate, index) {
+        var serverId = candidate.ServerId || "";
+        var itemId = candidate.Id || "";
+        var kind = candidate.Kind || "Movie";
+        var name = candidate.Name || "";
+        var prefix = (name.substring(0, 3)).toUpperCase();
+        var routeUrl = "#/details?id=" + escapeHtml(itemId) + "&amp;serverId=" + escapeHtml(serverId);
+        var escapedName = escapeHtml(name);
+        var escapedPrefix = escapeHtml(prefix);
+
+        var html = '<div data-index="' + index + '"' +
+            ' data-isfolder="false"' +
+            ' data-serverid="' + escapeHtml(serverId) + '"' +
+            ' data-id="' + escapeHtml(itemId) + '"' +
+            ' data-type="' + escapeHtml(kind) + '"' +
+            ' data-mediatype="Video"' +
+            ' data-prefix="' + escapedPrefix + '"' +
+            ' class="card portraitCard card-hoverable card-withuserdata">';
+
+        html += '<div class="cardBox cardBox-bottompadded">';
+        html += '<div class="cardScalable">';
+        html += '<div class="cardPadder cardPadder-portrait"></div>';
+
+        // Content anchor (§1.3, lines 136-141)
+        html += '<a href="' + routeUrl + '"' +
+            ' data-action="link"' +
+            ' class="cardImageContainer coveredImage cardContent itemAction lazy"' +
+            ' aria-label="' + escapedName + '"' +
+            ' role="img">';
+        html += '</a>';
+
+        html += '</div>'; // cardScalable
+
+        // Footer text lines (§1.4, lines 170-174)
+        html += '<div class="cardFooter cardFooter-transparent">';
+        html += "<div class='cardText cardTextCentered cardText-first'><bdi>" + escapedName + "</bdi></div>";
+        html += '</div>'; // cardFooter
+
+        html += '</div>'; // cardBox
+        html += '</div>'; // outer div
+
+        return html;
+    }
+
     // A plugin-served image endpoint (the server also serves images without
     // auth on open instances; locked-down instances degrade to the gradient).
     function itemImage(itemId, imageType) {
@@ -553,6 +612,7 @@
         module.exports = {
             hueFor: hueFor,
             gradientFor: gradientFor,
+            stockCardMarkup: stockCardMarkup,
         };
     }
 })();
