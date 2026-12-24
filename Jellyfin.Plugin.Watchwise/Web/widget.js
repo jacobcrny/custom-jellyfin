@@ -527,13 +527,31 @@
             });
     }
 
-    refreshFromAuthState();
-
-    // SPA navigation re-renders (or wipes) the sections container; re-sync on
-    // every DOM change. The handler is a localStorage read plus two
-    // querySelectors, cheap enough to keep for the page lifetime.
-    new MutationObserver(function () {
+    // Boot gate: the widget's side effects (the initial fetch and the
+    // MutationObserver) run only when a DOM is present. Requiring this file
+    // from node (the seam A2 harness) finds no window/document, so the boot
+    // is skipped and the require has no side effects; in the browser the
+    // boot runs exactly as before.
+    if (typeof window !== "undefined" && typeof document !== "undefined") {
         refreshFromAuthState();
-        tryInsert();
-    }).observe(document.body, { childList: true, subtree: true });
+
+        // SPA navigation re-renders (or wipes) the sections container; re-sync
+        // on every DOM change. The handler is a localStorage read plus two
+        // querySelectors, cheap enough to keep for the page lifetime.
+        new MutationObserver(function () {
+            refreshFromAuthState();
+            tryInsert();
+        }).observe(document.body, { childList: true, subtree: true });
+    }
+
+    // UMD-style footer (ticket #15): when the file is required from CommonJS,
+    // export the pure helpers so the node:test harness can pin them without a
+    // DOM. In the browser `module` is undefined and the boot above has already
+    // run, so in-browser behaviour is unchanged; the file stays byte-identical
+    // across all three delivery paths (one file, three loaders).
+    if (typeof module !== "undefined" && module && module.exports) {
+        module.exports = {
+            hueFor: hueFor,
+        };
+    }
 })();
