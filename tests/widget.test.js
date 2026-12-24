@@ -139,6 +139,25 @@ test("stockCardMarkup emits year line for Movie and Series cards (§1.4.3)", () 
     assert.ok(!noYearMarkup.match(/cardText-secondary.*\d{4}/), "Should not emit year line when Year is missing");
 });
 
+// ---- Ticket #19: feature-detect + stock-row rendering (Seam A2) ----
+
+test("decideStockCardPath picks the stock path when every known stock signal is present", () => {
+    // Ticket #19 AC: "Feature detection probes known stock card classes at
+    // runtime". Signals named by the ticket + contract note §5.1/§4:
+    // - itemsContainerUpgraded: createdCallback added the itemsContainer class
+    //   to the is="emby-itemscontainer" probe (emby-itemscontainer.js:270-272)
+    // - cardBox / cardScalable / cardPadder-portrait: stock card contract
+    //   classes styled by the stock stylesheet (§4 feature-detect implication).
+    // Expected outcome from the ticket spec: all signals present → stock path.
+    const probe = {
+        itemsContainerUpgraded: true,
+        cardBox: true,
+        cardScalable: true,
+        cardPadderPortrait: true
+    };
+    assert.strictEqual(widget.decideStockCardPath(probe), "stock");
+});
+
 test("stockCardMarkup escapes special characters in text and attribute contexts (§1.8)", () => {
     // Contract §1.8 (lines 305-311): escape-html set is " ' & < >
     // All dynamic text/attribute values must be escaped.
