@@ -6,7 +6,7 @@ Creates deterministic test clips (ffmpeg ``testsrc``) plus NFO metadata
 files under a media root that the ``jellyfin-validation`` container mounts
 read-only at ``/media``:
 
-    <media-root>/movies/<Title>.mp4 + <Title>.nfo          (10 movies)
+    <media-root>/movies/<Title>.mp4 + <Title>.nfo          (41 movies)
     <media-root>/tvshows/<Title>/tvshow.nfo                (3 series)
     <media-root>/tvshows/<Title>/Season NN/<Title> SxxEyy.mp4 + .nfo (12 eps)
 
@@ -60,6 +60,76 @@ MOVIES = [
      "plot": "A grounded pilot rebuilds her life one glider at a time."},
     {"title": "The Last Round", "year": 2023, "genres": ["Action"], "rating": 7.1,
      "plot": "A retiring boxer trains the fighter who will replace her."},
+    # Enrichment batch (owner demo 2026-12-24): enough unwatched above-bar
+    # titles in bob's taste genres that For You fills its 8-slot cap and the
+    # remainder overflows into Because You Watched rows, and two above-bar
+    # horror titles give alice a band instead of the empty state.
+    {"title": "Event Horizon Zero", "year": 2024, "genres": ["Sci-Fi"], "rating": 8.6,
+     "plot": "A ghost signal from a deleted probe leads a salvage crew to a ship that never existed."},
+    {"title": "Letters from the Bay", "year": 2021, "genres": ["Drama"], "rating": 8.1,
+     "plot": "Two lighthouse keepers correspondence turns into a decades-long argument of the heart."},
+    {"title": "Tide Breakers", "year": 2020, "genres": ["Drama"], "rating": 7.9,
+     "plot": "A swimming club in a sinking town refuses to miss one more season."},
+    {"title": "The Wedding Rehearsal", "year": 2024, "genres": ["Comedy"], "rating": 7.7,
+     "plot": "The rehearsal dinner runs longer than the wedding and nobody remembers why they married."},
+    {"title": "Solar Winds", "year": 2023, "genres": ["Sci-Fi"], "rating": 7.6,
+     "plot": "A solar-sail regatta becomes the first contact event nobody planned for."},
+    {"title": "Winter in Aldergate", "year": 2023, "genres": ["Drama"], "rating": 7.3,
+     "plot": "A snowed-in mountain village keeps one secret per resident."},
+    {"title": "The Kepler Directive", "year": 2022, "genres": ["Sci-Fi"], "rating": 7.2,
+     "plot": "An AI tasked with choosing a colony world starts choosing candidates."},
+    {"title": "Mars Overdraft", "year": 2021, "genres": ["Sci-Fi"], "rating": 7.1,
+     "plot": "The first colonist to go broke on Mars spends it all trying to fix that."},
+    {"title": "Bad Carpool", "year": 2022, "genres": ["Comedy"], "rating": 7.0,
+     "plot": "Four strangers share one minivan and eight hours and zero boundaries."},
+    {"title": "Championship Rounds", "year": 2024, "genres": ["Action"], "rating": 7.0,
+     "plot": "Two rival gyms enter the same amateur tournament and take the rules with them."},
+    {"title": "The Whispering Wing", "year": 2024, "genres": ["Horror"], "rating": 7.8,
+     "plot": "The sanatorium's east wing was sealed for a reason the invoices don't mention."},
+    {"title": "Cellar Door", "year": 2023, "genres": ["Horror"], "rating": 7.2,
+     "plot": "A fixer-upper house has one room the buyer never asked about and the cellar never forgets."},
+    {"title": "Stand-Up Disaster", "year": 2020, "genres": ["Comedy"], "rating": 6.6,
+     "plot": "A bomb's open-mic set goes live on the wrong stream at the wrong moment."},
+    # Full-build batch (owner demo 2026-12-24, pass 2): per-genre above-bar
+    # depth so every seed genre overflows For You's 8-slot cap and all three
+    # Because You Watched rows ground. Horror depth gives alice a full For You
+    # plus a grounded horror row; the cross-genre rows ride her mixed history.
+    {"title": "Seating Chart", "year": 2023, "genres": ["Comedy"], "rating": 7.9,
+     "plot": "A wedding planner's seating chart quietly starts a blood feud."},
+    {"title": "The Understudy", "year": 2021, "genres": ["Comedy"], "rating": 7.4,
+     "plot": "The standby keeps getting cast, and nobody notices the lead is missing."},
+    {"title": "Two Weeks' Notice", "year": 2024, "genres": ["Comedy"], "rating": 7.2,
+     "plot": "A resignation notice lands two weeks early and the office comes unglued."},
+    {"title": "The Group Chat", "year": 2023, "genres": ["Comedy"], "rating": 7.1,
+     "plot": "Six friends, one chat, and a plan that mutates every ninety seconds."},
+    {"title": "Edge of the Map", "year": 2022, "genres": ["Action"], "rating": 7.8,
+     "plot": "A cartographer inherits an expedition that was never on any chart."},
+    {"title": "Steel Season", "year": 2021, "genres": ["Action"], "rating": 7.3,
+     "plot": "A mill town's fight league becomes the season's only employer."},
+    {"title": "The Long Weekend", "year": 2022, "genres": ["Drama"], "rating": 7.6,
+     "plot": "Three siblings divide one inherited house and one unfinished apology."},
+    {"title": "Salt and Cedar", "year": 2024, "genres": ["Drama"], "rating": 7.2,
+     "plot": "A shipwright and a lighthouse keeper argue across one winter."},
+    {"title": "Quiet Orbit", "year": 2023, "genres": ["Sci-Fi"], "rating": 7.5,
+     "plot": "The last relay station goes silent and its keeper refuses to sign off."},
+    {"title": "The Second Moon", "year": 2020, "genres": ["Sci-Fi"], "rating": 7.0,
+     "plot": "A discovered moon turns out to be keeping count of Earth's."},
+    {"title": "Vault of the Hollow", "year": 2024, "genres": ["Horror"], "rating": 8.3,
+     "plot": "The town vault was never built to keep things out."},
+    {"title": "Grandma's Clock", "year": 2022, "genres": ["Horror"], "rating": 8.0,
+     "plot": "Every chime rewrites one small memory in the family."},
+    {"title": "The Tenant Below", "year": 2023, "genres": ["Horror"], "rating": 7.7,
+     "plot": "The subletter pays in cash and never uses the stairs."},
+    {"title": "Bone Orchard", "year": 2021, "genres": ["Horror"], "rating": 7.5,
+     "plot": "The orchard bears one fruit per family member who never comes home."},
+    {"title": "The Quiet Floor", "year": 2024, "genres": ["Horror"], "rating": 7.4,
+     "plot": "Office 4B books meetings nobody attends and answers them anyway."},
+    {"title": "Mirror Hours", "year": 2022, "genres": ["Horror"], "rating": 7.3,
+     "plot": "After midnight the reflection leaves first."},
+    {"title": "The Withering", "year": 2020, "genres": ["Horror"], "rating": 7.1,
+     "plot": "A blight takes the valley one landmark at a time."},
+    {"title": "Campfire Tales", "year": 2023, "genres": ["Horror"], "rating": 7.0,
+     "plot": "The campfire story comes true for whoever tells it last."},
 ]
 
 SERIES = [

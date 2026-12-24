@@ -124,28 +124,59 @@ mounted read-only at `/media`), so `make_media.py` alone restores the library.
 | user | password | notes |
 | --- | --- | --- |
 | `admin` | `validation-admin-pw` | hidden admin |
-| `alice` | `alice-pass` | viewer; horror-binge history |
-| `bob` | `bob-pass` | viewer; comedy/sci-fi history |
+| `alice` | `alice-pass` | viewer; horror binge + recent mixed viewing |
+| `bob` | `bob-pass` | viewer; comedy/sci-fi/action history |
 
 Override via `JELLYFIN_ADMIN_PASSWORD` / `JELLYFIN_ALICE_PASSWORD` /
 `JELLYFIN_BOB_PASSWORD` env vars when seeding.
 
-## Library (10 movies, 3 series / 12 episodes, 5 genres)
+## Library (41 movies, 3 series / 12 episodes, 5 genres)
 
-Movies — ratings straddle Watchwise's 7.0 bar (8 >= 7.0, 5 < 7.0):
+Movies — ratings straddle Watchwise's 7.0 bar (38 >= 7.0 incl. series, 6 < 7.0):
 
 | title | genres | rating | year |
 | --- | --- | --- | --- |
 | Midnight Hollow | Horror | 8.2 | 2023 |
 | The Crawling Dark | Horror | 6.4 | 2021 |
 | Fright Feed | Horror | 5.5 | 2020 |
+| The Whispering Wing | Horror | 7.8 | 2024 |
+| Cellar Door | Horror | 7.2 | 2023 |
+| Vault of the Hollow | Horror | 8.3 | 2024 |
+| Grandma's Clock | Horror | 8.0 | 2022 |
+| The Tenant Below | Horror | 7.7 | 2023 |
+| Bone Orchard | Horror | 7.5 | 2021 |
+| The Quiet Floor | Horror | 7.4 | 2024 |
+| Mirror Hours | Horror | 7.3 | 2022 |
+| The Withering | Horror | 7.1 | 2020 |
+| Campfire Tales | Horror | 7.0 | 2023 |
 | Laughing Loudly | Comedy | 7.8 | 2024 |
 | Office Fools | Comedy | 5.9 | 2019 |
+| The Wedding Rehearsal | Comedy | 7.7 | 2024 |
+| Bad Carpool | Comedy | 7.0 | 2022 |
+| Seating Chart | Comedy | 7.9 | 2023 |
+| The Understudy | Comedy | 7.4 | 2021 |
+| Two Weeks' Notice | Comedy | 7.2 | 2024 |
+| The Group Chat | Comedy | 7.1 | 2023 |
+| Stand-Up Disaster | Comedy | 6.6 | 2020 |
 | Neon Horizon | Sci-Fi | 8.9 | 2025 |
 | Orbital Drift | Sci-Fi | 6.8 | 2022 |
 | Gravity's Children | Sci-Fi/Drama | 8.0 | 2024 |
+| Event Horizon Zero | Sci-Fi | 8.6 | 2024 |
+| Solar Winds | Sci-Fi | 7.6 | 2023 |
+| Quiet Orbit | Sci-Fi | 7.5 | 2023 |
+| The Kepler Directive | Sci-Fi | 7.2 | 2022 |
+| Mars Overdraft | Sci-Fi | 7.1 | 2021 |
+| The Second Moon | Sci-Fi | 7.0 | 2020 |
+| Letters from the Bay | Drama | 8.1 | 2021 |
+| Tide Breakers | Drama | 7.9 | 2020 |
+| The Long Weekend | Drama | 7.6 | 2022 |
 | Paper Planes | Drama | 7.4 | 2021 |
+| Winter in Aldergate | Drama | 7.3 | 2023 |
+| Salt and Cedar | Drama | 7.2 | 2024 |
 | The Last Round | Action | 7.1 | 2023 |
+| Championship Rounds | Action | 7.0 | 2024 |
+| Edge of the Map | Action | 7.8 | 2022 |
+| Steel Season | Action | 7.3 | 2021 |
 
 Series:
 
@@ -155,20 +186,35 @@ Series:
 | Punchline City | Comedy | 6.2 | S1: 3 |
 | Red Planet Station | Sci-Fi | 7.9 | S1: 3, S2: 2 |
 
-Genre spread: Horror 4 items, Sci-Fi 4, Comedy 3, Drama 2, Action 1.
+Genre spread: Horror 14 items, Sci-Fi 10, Comedy 10, Drama 7, Action 4
+(Gravity's Children counts toward Sci-Fi and Drama).
+
+Two enrichment batches (added 2026-12-24 for the owner demo) exist so both
+demo accounts see a fully populated home: per-genre above-bar depth pushes
+every seed genre's overflow past For You's 8-candidate cap, grounding all
+three Because You Watched rows (bob: Action/Sci-Fi+Drama/Comedy; alice:
+Comedy/Horror/Sci-Fi via her mixed history), and the horror depth fills
+alice's For You row.
 
 ## Watch histories (seeded via `POST /UserPlayedItems/{id}?datePlayed=`)
 
-- **alice** (horror binge, last 3–4 days): The Crawling Dark, Fright Feed,
-  Asylum Shadows S01E01–E04 (all), Midnight Hollow — 7 items.
-- **bob** (comedy/sci-fi, 4–12 days back): Office Fools, Laughing Loudly,
-  Punchline City S01E01–E03 (all), Orbital Drift, Red Planet Station
-  S01E01–E02 only (deliberately unfinished), Neon Horizon, Gravity's
-  Children — 10 items.
+- **alice** (horror binge + recent mixed viewing): The Wedding Rehearsal
+  (1d), The Crawling Dark, Fright Feed, Asylum Shadows S01E01–E04 (all),
+  Midnight Hollow (3–4d), Neon Horizon (5d) — 9 items. The two cross-genre
+  watches give her seed walk Comedy and Sci-Fi seeds alongside Horror.
+- **bob** (comedy/sci-fi/action, 2–12 days back): The Last Round, Office
+  Fools, Laughing Loudly, Punchline City S01E01–E03 (all), Orbital Drift,
+  Red Planet Station S01E01–E02 only (deliberately unfinished), Neon
+  Horizon, Gravity's Children — 11 items.
 
 Timestamps are backdated relative to the seed run (UTC calendar days).
 Note: Jellyfin rolls "played" up to fully-watched seasons/series (derived
 state); the seeder/verifier scope to Movie+Episode.
+
+Note: Watchwise caches rows per user in memory (refreshed by a 3-hourly
+task or the post-playback hook). After changing the library or histories,
+`docker restart jellyfin-validation` to clear the cache — otherwise the
+home page serves stale rows until the cache entry expires.
 
 ## Health checks
 

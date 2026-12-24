@@ -62,10 +62,15 @@ LIBRARIES = [
 # Watch history plan.  Entries: ("movie", title, days_ago, hour, minute) or
 # ("episode", (show, season, number), days_ago, hour, minute).  Timestamps
 # are UTC on the calendar day (today - days_ago).  alice = horror binge over
-# the last 3-4 days; bob = comedy/sci-fi spread 4-12 days back, with Red
-# Planet Station deliberately left unfinished (S01E01-02 only).
+# the last 3-4 days plus two recent cross-genre watches (The Wedding
+# Rehearsal 1d, Neon Horizon 5d) so her seed walk reaches the 3-row cap;
+# bob = comedy/sci-fi/action spread 2-12 days back, with Red Planet Station
+# deliberately left unfinished (S01E01-02 only).  The Action watch (The Last
+# Round) gives the seed walk a third genre so bob's home shows all three
+# Because You Watched rows.
 HISTORY_PLAN = {
     "alice": [
+        ("movie", "The Wedding Rehearsal", 1, 21, 0),
         ("movie", "The Crawling Dark", 4, 19, 30),
         ("movie", "Fright Feed", 4, 21, 45),
         ("episode", ("Asylum Shadows", 1, 1), 4, 22, 30),
@@ -73,8 +78,10 @@ HISTORY_PLAN = {
         ("episode", ("Asylum Shadows", 1, 3), 3, 21, 30),
         ("episode", ("Asylum Shadows", 1, 4), 3, 22, 15),
         ("movie", "Midnight Hollow", 3, 23, 0),
+        ("movie", "Neon Horizon", 5, 19, 30),
     ],
     "bob": [
+        ("movie", "The Last Round", 2, 20, 0),
         ("movie", "Office Fools", 12, 20, 10),
         ("movie", "Laughing Loudly", 11, 21, 0),
         ("episode", ("Punchline City", 1, 1), 10, 22, 15),
