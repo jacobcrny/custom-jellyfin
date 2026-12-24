@@ -21,13 +21,13 @@
  * marker element — the stock home stays untouched. A changed credential
  * fingerprint (login, logout, user switch) re-fetches.
  *
- * Navigation: cards and the hero Play button navigate to the item's detail
+ * Navigation: cards and the hero's Open button navigate to the item's detail
  * page via location.hash "#/details?id={itemId}&serverId={serverId}" —
  * jellyfin-web's getRouteUrl routes Movie and Series alike through that
  * route. There is no inline playback: jellyfin-web exposes no global
- * player API, so Play lands on the detail page where playback starts from
- * there. Candidates are series-level, so a Series card opens the series
- * detail page, never an episode.
+ * player API, so the button lands on the detail page where playback starts
+ * from there. Candidates are series-level, so a Series card opens the
+ * series detail page, never an episode.
  *
  * Watchlist (v1): the hero button toggles the pick through the plugin's
  * /Watchwise/Watchlist endpoints (GET list, POST add, DELETE remove — all
@@ -308,7 +308,7 @@
     }
 
     // The hero banner for the #1 For You pick: background image over the
-    // gradient, veil, kicker/title/synopsis, and the Play / Watchlist
+    // gradient, veil, kicker/title/synopsis, and the Open / Watchlist
     // buttons. Background chain: Backdrop -> Primary -> gradient (the img
     // is dropped when every image source fails).
     function buildHero(candidate, cred) {
@@ -352,12 +352,12 @@
         var btnrow = document.createElement("div");
         btnrow.className = "ww-btnrow";
 
-        // Play navigates to the detail page: jellyfin-web exposes no global
+        // Open navigates to the detail page: jellyfin-web exposes no global
         // player API, so there is no inline playback from the widget.
         var play = document.createElement("button");
         play.className = "ww-btn ww-btn-play";
         play.type = "button";
-        play.textContent = "\u25b6 Play";
+        play.textContent = "Open";
         play.addEventListener("click", function () {
             openDetail(candidate.Id);
         });
