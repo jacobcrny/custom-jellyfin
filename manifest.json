@@ -6,6 +6,15 @@
     "overview": "Personalized home rows for Jellyfin",
     "owner": "jacobcrny",
     "category": "General",
-    "versions": []
+    "versions": [
+      {
+        "version": "0.1.0.0",
+        "changelog": "Release 0.1.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/jacobcrny/custom-jellyfin/releases/download/v0.1.0/watchwise_0.1.0.zip",
+        "checksum": "32d2f237d12ece29866523b2e0c24ec0",
+        "timestamp": "2026-12-24T00:26:57Z"
+      }
+    ]
   }
 ]
