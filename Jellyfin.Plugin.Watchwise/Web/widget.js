@@ -171,6 +171,18 @@
         return 'MediaBrowser Client="Watchwise Widget", Device="Watchwise Widget", DeviceId="watchwise-widget", Version="1.0.0.0", Token="' + cred.AccessToken + '"';
     }
 
+    // The signed-in server's id, or "" when no credentials are readable.
+    // Ticket #21 demo finding (AC-d): the Rows envelope's CandidateDto has
+    // no ServerId, and the stock play branch bails silently on an empty
+    // data-serverid (verified live: patching the attribute to the real id
+    // made the band play click start playback). Contract §5.3 sources
+    // ServerId "from the active server" — the credentials the widget
+    // already reads are that source (openDetail uses the same cred.Id).
+    function activeServerId() {
+        var cred = readCredentials();
+        return (cred && cred.Id) || "";
+    }
+
     // Deterministic hue per title for the gradient fallback tiles (the
     // prototype's bg() helper): the same title always gets the same hue, and
     // different titles rarely collide.
@@ -230,12 +242,17 @@
             .replace(/>/g, '&gt;');
     }
 
-    // Ticket #18: stock portrait-card markup builder (pure function).
-    // Emits the skeleton from /tmp/opencode/watchwise-v020-card-contract.md §1.1
-    // (lines 56-84) for desktop web. The candidate carries Id, Kind ("Movie"|"Series"),
-    // Name, and ServerId; Year/ParentTitle/Image are planned additions (§5.3).
+    // Ticket #18: stock portrait-card markup builder (pure apart from the
+    // serverId fallback below). Emits the skeleton from
+    // /tmp/opencode/watchwise-v020-card-contract.md §1.1 (lines 56-84) for
+    // desktop web. The candidate carries Id, Kind ("Movie"|"Series"), Name,
+    // and ServerId; Year/ParentTitle/Image are planned additions (§5.3).
+    // Ticket #21 demo finding (AC-d): the envelope does not actually carry
+    // ServerId — fall back to the signed-in server's id (activeServerId) so
+    // data-serverid and the route href are never empty: an empty serverid
+    // makes the stock play branch bail silently and breaks the detail route.
     function stockCardMarkup(candidate, index) {
-        var serverId = candidate.ServerId || "";
+        var serverId = candidate.ServerId || activeServerId();
         var itemId = candidate.Id || "";
         var kind = candidate.Kind || "Movie";
         var name = candidate.Name || "";
