@@ -46,6 +46,21 @@
  * widget falls back to its built-in card styling (a §4-derived CSS subset)
  * and logs a warning for the admin, so the home never shows unstyled tiles.
  *
+ * Click and play delegation (ticket #20): every card carries the play
+ * overlay button (§1.6 mobile variant) plus the full delegation attribute
+ * set (§5.2). On the stock path, clicks run through jellyfin-web's own
+ * per-container delegation (contract note §2): the content anchor
+ * navigates to the detail page and the play button starts playback
+ * natively — movies directly, series through PlaybackManager's next-up
+ * resolution (playbackmanager.js:1997-2023) — with no Watchwise playback
+ * code. On the fallback path the widget owns the click:
+ * resolveCardAction clones shortcuts.onClick (§2.2) and play/resume
+ * degrades to detail-page navigation — no stock playback API is reachable
+ * from the injected scope (OQ-2/§5.5), and the detail page is where
+ * playback starts. data-action="none" controls never navigate
+ * (shortcuts.js:415-418); unresolved clicks keep the body-click behavior
+ * (any click on a card opens its detail page), so no dead clicks.
+ *
  * Branding-CSS gating (issue #11): while the band renders at least one row,
  * the widget adds the class watchwise-rows-active to the sections container
  * and removes it whenever nothing renders (logged out, empty Rows, fetch
@@ -437,6 +452,80 @@
         ].join("\n");
     }
 
+    // ---- click resolution clone (ticket #20, contract note §2) ----
+    //
+    // The fallback path (the probe failed — stock delegation unavailable,
+    // §2.1/§5.1) owns card click handling. These are faithful clones of the
+    // stock helpers so resolution behaves identically to the native path:
+    // parentWithClass/parentWithAttribute mirror dom.js:69-82/13-23 (self
+    // checked first, walk up parentNode, null at the root), and
+    // resolveCardAction mirrors itemShortcuts.onClick (shortcuts.js:404-426)
+    // plus executeAction's identity read (shortcuts.js:222-226). One
+    // deliberate deviation: an unresolvable identity yields itemId null
+    // instead of throwing — stock dereferences parentWithAttribute's null
+    // at shortcuts.js:224-225.
+
+    function parentWithAttribute(elem, name, value) {
+        while (value ? elem.getAttribute(name) !== value : !elem.getAttribute(name)) {
+            elem = elem.parentNode;
+            if (!elem || typeof elem.getAttribute !== "function") {
+                return null;
+            }
+        }
+        return elem;
+    }
+
+    function parentWithClass(elem, classNames) {
+        // accept both string and array passed in
+        if (!Array.isArray(classNames)) {
+            classNames = [classNames];
+        }
+        while (!elem.classList || !containsAnyClass(elem.classList, classNames)) {
+            elem = elem.parentNode;
+            if (!elem) {
+                return null;
+            }
+        }
+        return elem;
+    }
+
+    function containsAnyClass(classList, classNames) {
+        for (var i = 0; i < classNames.length; i++) {
+            if (classList.contains(classNames[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Resolves a click target to {itemId, action} per the §2.2 flow: the
+    // itemAction ancestor (null when absent — the handler's body-click
+    // path), the data-action on that element (walked up when missing,
+    // shortcuts.js:410-412), and the identity from the itemAction element's
+    // data-id (walked up when missing, shortcuts.js:222-226 — Watchwise
+    // identity lives on the card root, §5.2). The action is returned as-is,
+    // including "none" (ItemAction.None, src_constants_itemAction.ts:16):
+    // the filter lives in the handler, mirroring shortcuts.js:418.
+    function resolveCardAction(target) {
+        var card = parentWithClass(target, "itemAction");
+        if (!card) {
+            return null;
+        }
+        var action = card.getAttribute("data-action");
+        if (!action) {
+            var withAction = parentWithAttribute(card, "data-action");
+            if (withAction) {
+                action = withAction.getAttribute("data-action");
+            }
+        }
+        var itemId = card.getAttribute("data-id");
+        if (!itemId) {
+            var withId = parentWithAttribute(card, "data-id");
+            itemId = withId ? withId.getAttribute("data-id") : null;
+        }
+        return { itemId: itemId, action: action || null };
+    }
+
     // A plugin-served image endpoint (the server also serves images without
     // auth on open instances; locked-down instances degrade to the gradient).
     function itemImage(itemId, imageType) {
@@ -648,16 +737,32 @@
         rail.appendChild(container);
 
         if (renderMode === "fallback") {
-            // Boundary with ticket #20: the full shortcuts.onClick clone for
-            // the fallback container is #20's work. Until then the widget's
-            // own navigation keeps cards from becoming dead zones (user
-            // story 18): a click anywhere on a card opens its detail page
-            // through openDetail — the same hash route the stock anchor href
-            // carries (§1.3). preventDefault keeps openDetail the single
-            // navigation authority.
+            // Ticket #20: on the drift path stock delegation is unavailable
+            // (§2.1: the click listener lives on the upgraded
+            // emby-itemscontainer only), so this container owns the click.
+            // resolveCardAction clones shortcuts.onClick (§2.2); a resolved
+            // action navigates through openDetail. Play/resume degrades to
+            // detail-page navigation (OQ-2/§5.5: no stock playback API is
+            // reachable from the injected scope, and the detail page is
+            // where playback starts — the widget's standing
+            // no-inline-playback position), not a no-op and no synthetic
+            // click on a stock card (fragile, OQ-2). A "none"/missing
+            // action does nothing, faithful to shortcuts.js:415-418. An
+            // unresolved click (no itemAction ancestor) keeps #19's
+            // body-click behavior: anywhere on a card opens its detail page
+            // (user story 18: no dead zones). preventDefault keeps
+            // openDetail the single navigation authority.
             container.addEventListener("click", function (event) {
-                var target = event.target;
-                var card = target && target.closest ? target.closest(".card") : null;
+                var resolved = resolveCardAction(event.target);
+                if (resolved) {
+                    if (resolved.action && resolved.action !== "none" && resolved.itemId) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openDetail(resolved.itemId);
+                    }
+                    return;
+                }
+                var card = parentWithClass(event.target, "card");
                 if (!card) {
                     return;
                 }
@@ -1001,6 +1106,9 @@
             rowContainerMarkup: rowContainerMarkup,
             fallbackCardCss: fallbackCardCss,
             fallbackWarning: fallbackWarning,
+            parentWithClass: parentWithClass,
+            parentWithAttribute: parentWithAttribute,
+            resolveCardAction: resolveCardAction,
         };
     }
 })();
