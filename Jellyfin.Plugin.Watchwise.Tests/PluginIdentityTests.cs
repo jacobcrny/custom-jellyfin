@@ -85,6 +85,23 @@ public class PluginIdentityTests
         Assert.Equal(Plugin.PluginId, Guid.Parse(match.Groups[1].Value));
     }
 
+    [Fact]
+    public void Widget_heading_literal_matches_row_for_you_heading()
+    {
+        // widget.js mirrors the engine's row heading as a literal; if the two
+        // drift, the widget renders a heading the API contract no longer uses.
+        // Pin the served artifact — the embedded resource, not a source copy.
+        using var stream = typeof(Plugin).Assembly.GetManifestResourceStream("Jellyfin.Plugin.Watchwise.Web.widget.js");
+        Assert.NotNull(stream);
+        using var reader = new StreamReader(stream!);
+        var widget = reader.ReadToEnd();
+
+        var match = Regex.Match(widget, @"var\s+FOR_YOU_HEADING\s*=\s*""([^""]*)""");
+        Assert.True(match.Success, "widget.js must declare FOR_YOU_HEADING as a literal");
+
+        Assert.Equal(Engine.Row.ForYouHeading, match.Groups[1].Value);
+    }
+
     /// <summary>
     /// Minimal <see cref="IApplicationPaths"/> for constructing the plugin in a
     /// unit test; every path points at a throwaway temp directory.
