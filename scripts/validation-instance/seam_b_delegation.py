@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Seam B (ticket #20): headless-chromium check of the fallback click delegation.
+"""DOM-level delegation harness (ticket #20): headless-chromium check of
+the fallback click delegation.
 
-The throwaway Jellyfin instance needs docker access this machine does not
-have, so live verification against a real 12.4 server is deferred to T7.
-This script verifies the delegation at the DOM level instead: it serves a
-bare page with the widget inlined (fetch stubbed, credentials seeded),
-lets the feature-detect probe fail naturally (no jellyfin-web runtime, so
-no emby-itemscontainer upgrade and no stock stylesheet), and dispatches
-cancelable bubbling click events at the card clickables — observing
-location.hash to prove the widget's own handler navigated (a dispatched
-Event never follows the anchor's href natively, so any hash change is
-handler-driven).
+NOT the GLOSSARY's Seam B: this harness runs against no Jellyfin instance
+(the throwaway instance needs docker access this machine does not have)
+and stubs fetch — it verifies delegation at the DOM level only. Live
+verification against a real 12.4 server stays deferred to T7
+(scripts/verify_row_isolation.py is the actual Seam B script). The harness
+serves a bare page with the widget inlined (fetch stubbed, credentials
+seeded), lets the feature-detect probe fail naturally (no jellyfin-web
+runtime, so no emby-itemscontainer upgrade and no stock stylesheet), and
+dispatches cancelable bubbling click events at the card clickables —
+observing location.hash to prove the widget's own handler navigated (a
+dispatched Event never follows the anchor's href natively, so any hash
+change is handler-driven).
 
 Checks (ticket #20 acceptance):
   1. the band renders in fallback mode (probe fails, warning path);
@@ -42,6 +45,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.request
 from pathlib import Path
 
@@ -50,7 +54,7 @@ WIDGET_JS = REPO_ROOT / "Jellyfin.Plugin.Watchwise" / "Web" / "widget.js"
 
 PAGE = """<!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><title>seam-b-pending</title></head>
+<head><meta charset="utf-8"><title>delegation-harness-pending</title></head>
 <body>
 <div id="homeTab">
   <div class="sections homeSectionsContainer">
@@ -119,7 +123,7 @@ window.fetch = function (url) {
   function finish() {
     var allPass = results.every(function (r) { return r.indexOf("PASS ") === 0; });
     document.getElementById("seam-b-results").textContent = results.join("\\n");
-    document.title = allPass ? "SEAM-B PASS" : "SEAM-B FAIL";
+    document.title = allPass ? "DELEGATION HARNESS PASS" : "DELEGATION HARNESS FAIL";
   }
 
   // Dispatches a cancelable bubbling click. A dispatched Event never
@@ -249,7 +253,6 @@ def main() -> int:
                 urllib.request.urlopen(f"http://127.0.0.1:{port}/seam-b.html", timeout=1)
                 break
             except Exception:
-                import time
                 time.sleep(0.1)
 
         cmd = [
@@ -274,13 +277,13 @@ def main() -> int:
         results_text = html.unescape(match.group(1)).strip()
         print(results_text)
 
-        title_ok = "<title>SEAM-B PASS</title>" in dumped
+        title_ok = "<title>DELEGATION HARNESS PASS</title>" in dumped
         n_fail = sum(1 for line in results_text.splitlines() if line.startswith("FAIL"))
         n_pass = sum(1 for line in results_text.splitlines() if line.startswith("PASS"))
         if title_ok and n_fail == 0:
-            print(f"\nSEAM-B: {n_pass} pass, 0 fail")
+            print(f"\nDELEGATION HARNESS: {n_pass} pass, 0 fail")
             return 0
-        print(f"\nSEAM-B: {n_pass} pass, {n_fail} fail (title ok: {title_ok})")
+        print(f"\nDELEGATION HARNESS: {n_pass} pass, {n_fail} fail (title ok: {title_ok})")
         return 1
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
