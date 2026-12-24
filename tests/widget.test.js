@@ -599,14 +599,16 @@ test("resolveCardAction: unresolvable identity yields itemId null — defensive 
 
 test("decideStockCardPath picks the stock path when every known stock signal is present", () => {
     // Ticket #19 AC: "Feature detection probes known stock card classes at
-    // runtime". Signals named by the ticket + contract note §5.1/§4:
-    // - itemsContainerUpgraded: createdCallback added the itemsContainer class
-    //   to the is="emby-itemscontainer" probe (emby-itemscontainer.js:270-272)
+    // runtime". Signals named by the ticket + contract note §5.4/§4:
+    // - itemsContainerRegistered: the emby-itemscontainer definition is
+    //   present in the synchronous custom-element registry (OQ-1; the
+    //   contract note §5.1 DOM-probe form is rejected — see widget.js
+    //   probeStockCardSignals)
     // - cardBox / cardScalable / cardPadder-portrait: stock card contract
     //   classes styled by the stock stylesheet (§4 feature-detect implication).
     // Expected outcome from the ticket spec: all signals present → stock path.
     const probe = {
-        itemsContainerUpgraded: true,
+        itemsContainerRegistered: true,
         cardBox: true,
         cardScalable: true,
         cardPadderPortrait: true
@@ -619,7 +621,7 @@ test("decideStockCardPath falls back when any known stock signal is missing", ()
     // log". Drift policy (ADR-0002): a jellyfin-web upgrade that removes or
     // renames the contract classes must not leave unstyled tiles.
     const allPresent = {
-        itemsContainerUpgraded: true,
+        itemsContainerRegistered: true,
         cardBox: true,
         cardScalable: true,
         cardPadderPortrait: true

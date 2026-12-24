@@ -39,8 +39,8 @@
  * the stock row container (<div is="emby-itemscontainer" class="itemsContainer
  * …">, contract note §3.3/§2.1), so cards inherit stock sizing, shape,
  * margins, radius, and hover. A runtime feature-detect probes the known
- * stock signals (the emby-itemscontainer upgrade adds the itemsContainer
- * class via createdCallback, §5.1; the cardBox/cardScalable/
+ * stock signals (the emby-itemscontainer definition is present in the
+ * synchronous custom-element registry, OQ-1; the cardBox/cardScalable/
  * cardPadder-portrait classes are styled by the stock stylesheet, §4). If
  * the probe fails — a jellyfin-web upgrade changed the card contract — the
  * widget falls back to its built-in card styling (a §4-derived CSS subset)
@@ -376,10 +376,11 @@
     // probe (probeStockCardSignals) collects the known stock signals as
     // data; this predicate decides the render path from that data alone,
     // so the node:test harness can exercise it without a DOM.
-    // Signals (contract note §5.1 upgrade probe + §4 contract classes):
-    // - itemsContainerUpgraded: createdCallback added the itemsContainer
-    //   class to the is="emby-itemscontainer" probe element
-    //   (emby-itemscontainer.js:270-272)
+    // Signals (contract note §5.4 checklist + §4 contract classes):
+    // - itemsContainerRegistered: the emby-itemscontainer definition is
+    //   present in the synchronous custom-element registry (probe-side
+    //   detail and the OQ-1 note on why not a DOM probe: see
+    //   probeStockCardSignals)
     // - cardBox / cardScalable / cardPadderPortrait: the stock card
     //   contract classes are styled by the stock stylesheet (§4).
     // Drift policy (ADR-0002 / ticket #19 AC): every signal present →
@@ -389,7 +390,10 @@
         if (!probe) {
             return "fallback";
         }
-        var signals = ["itemsContainerUpgraded", "cardBox", "cardScalable", "cardPadderPortrait"];
+        // S4: this list mirrors probeStockCardSignals' signal object — the
+        // duplication is deliberate (cheaper than deriving the list from
+        // the probe); rename both together.
+        var signals = ["itemsContainerRegistered", "cardBox", "cardScalable", "cardPadderPortrait"];
         for (var i = 0; i < signals.length; i++) {
             if (probe[signals[i]] !== true) {
                 return "fallback";
@@ -712,12 +716,14 @@
     // signals as plain data; the stock-vs-fallback decision is the pure
     // decideStockCardPath's job, so the harness can pin it without a DOM.
     // Signals (contract note §5.4 checklist):
-    // - itemsContainerUpgraded (§5.1): stock rows are built via innerHTML
-    //   with is="emby-itemscontainer" (libraryTiles.ts:22); createdCallback
-    //   adds the itemsContainer class when the element upgrades
-    //   (emby-itemscontainer.js:270-272). A probe element that never gains
-    //   the class means registration is missing or the polyfill did not
-    //   upgrade it.
+    // - itemsContainerRegistered (OQ-1): the emby-itemscontainer definition
+    //   is present in the synchronous custom-element registry — stock rows
+    //   are built via innerHTML with is="emby-itemscontainer"
+    //   (libraryTiles.ts:22), so a missing registration means the stock
+    //   element never upgrades. (The contract note §5.1 DOM-probe form —
+    //   append a probe element and read classList — is rejected by the
+    //   OQ-1 note below; the registry answers the same question
+    //   synchronously, with no DOM mutation and no tick dependency.)
     // - cardBox / cardScalable / cardPadderPortrait (§4): the stock card
     //   contract classes are styled by the stock stylesheet; probed by
     //   comparing a scratch element against an unclassed control.
@@ -734,15 +740,16 @@
     // probes below still need attached scratch elements; they mutate body,
     // which is why buildBand validates its payload before probing.)
     function probeStockCardSignals() {
+        // S4: mirrors decideStockCardPath's signal list — rename together.
         var signals = {
-            itemsContainerUpgraded: false,
+            itemsContainerRegistered: false,
             cardBox: false,
             cardScalable: false,
             cardPadderPortrait: false
         };
 
         var ce = window.CustomElements;
-        signals.itemsContainerUpgraded = !!(ce &&
+        signals.itemsContainerRegistered = !!(ce &&
             typeof ce.getRegisteredDefinition === "function" &&
             ce.getRegisteredDefinition("emby-itemscontainer"));
 
