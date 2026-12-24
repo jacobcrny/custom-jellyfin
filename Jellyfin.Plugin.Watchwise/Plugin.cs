@@ -56,4 +56,21 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             }
         ];
     }
+
+    /// <summary>
+    /// Raised after <see cref="BasePlugin{TConfiguration}.UpdateConfiguration"/>
+    /// has persisted a configuration saved through the plugin configuration API
+    /// (POST /Plugins/{id}/Configuration — the config page's Save button).
+    /// Watchwise's branding sync subscribes to this to converge the
+    /// hide-stock-rows CSS block (issue #11); the plugin instance itself holds
+    /// no service references, so the notification is static.
+    /// </summary>
+    public static event EventHandler? ConfigurationSaved;
+
+    /// <inheritdoc />
+    public override void UpdateConfiguration(BasePluginConfiguration configuration)
+    {
+        base.UpdateConfiguration(configuration);
+        ConfigurationSaved?.Invoke(this, EventArgs.Empty);
+    }
 }

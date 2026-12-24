@@ -68,4 +68,14 @@ public class PluginConfiguration : BasePluginConfiguration
     /// by default — without it, rows refresh on cache miss and nightly only.
     /// </summary>
     public bool EnablePostPlaybackRefresh { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the optional hide-stock-rows
+    /// Branding-CSS snippet is active (issue #11; ADR-0001's additive default).
+    /// Opt-in: <see langword="false"/> by default — stock sections stay visible.
+    /// When on, <see cref="Branding.BrandingSyncService"/> writes the
+    /// <see cref="Branding.BrandingCssBlock"/> marker block into the server's
+    /// branding CustomCss; when off, it removes only that block.
+    /// </summary>
+    public bool HideStockHomeRows { get; set; }
 }
