@@ -133,9 +133,60 @@ test("stockCardMarkup emits the skeleton structure for a movie card (contract §
     assert.match(markup, /class="cardImageContainer coveredImage cardContent itemAction lazy"/);
     assert.match(markup, /aria-label="Severance"/);
 
-    // Footer text lines (§1.4)
+    // Footer text lines (§1.4): the title line is the stock textActionButton
+    // anchor (pinned in full by the dedicated test below).
     assert.match(markup, /<div class="cardFooter cardFooter-transparent">/);
-    assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
+    assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi><a [^>]*class="itemAction textActionButton"[^>]*>Severance<\/a><\/bdi><\/div>/);
+});
+
+test("stockCardMarkup emits the footer title as the stock textActionButton anchor (§1.4.1, review SPEC-F2)", () => {
+    // Review SPEC-F2 decision: emit the anchor. Contract §1.4.1 (lines
+    // 184-195): the title line is ALWAYS a link via getTextActionButton
+    // (cardBuilder.js:617-634) — an anchor carrying getShortcutAttributesHtml
+    // attrs (shortcuts.js:465-474), class "itemAction textActionButton",
+    // escaped title + body, data-action="link", wrapped in <bdi> by
+    // getCardTextLines (cardBuilder.js:288-290). On the stock path the
+    // native per-container delegation navigates it; on the fallback path
+    // resolveCardAction resolves it (itemAction self-check-first). A
+    // plain-text title would be a dead click on the stock path (the widget
+    // attaches no click handler of its own there).
+    //
+    // Deliberate attribute decisions (§1.4.1 artifact note): data-mediatype
+    // is emitted as "Video" — candidates are Movie/Series Video items — and
+    // data-channelid is OMITTED: stock interpolates item.ChannelId
+    // unconditionally and emits the literal "undefined" for items without a
+    // channel (shortcuts.js:466); only Photo/Program delegation reads it,
+    // so a clean omission beats replicating the artifact.
+    const candidate = {
+        Id: "movie-123",
+        Kind: "Movie",
+        Name: "Severance",
+        ServerId: "server-abc"
+    };
+
+    const markup = widget.stockCardMarkup(candidate, 0);
+
+    assert.ok(
+        markup.includes(
+            "<div class='cardText cardTextCentered cardText-first'><bdi>" +
+            '<a href="#/details?id=movie-123&amp;serverId=server-abc"' +
+            ' data-id="movie-123" data-serverid="server-abc" data-type="Movie" data-mediatype="Video" data-isfolder="false"' +
+            ' class="itemAction textActionButton" title="Severance" data-action="link">Severance</a>' +
+            "</bdi></div>"
+        ),
+        "title line is the stock textActionButton anchor, bdi-wrapped, stock attribute order"
+    );
+    assert.ok(!markup.includes("data-channelid"), "data-channelid omitted (stock 'undefined' artifact, §1.4.1)");
+
+    // Series cards emit the same anchor shape with data-type="Series".
+    const seriesMarkup = widget.stockCardMarkup(
+        { Id: "series-9", Kind: "Series", Name: "Dark Matter", ServerId: "server-abc" },
+        0
+    );
+    assert.ok(
+        seriesMarkup.includes('data-type="Series" data-mediatype="Video" data-isfolder="false" class="itemAction textActionButton" title="Dark Matter" data-action="link"'),
+        "series title anchor carries data-type=Series"
+    );
 });
 
 test("stockCardMarkup derives data-prefix from SortName, falling back to Name (contract §1.1, review F3)", () => {
@@ -250,8 +301,9 @@ test("stockCardMarkup emits parent-title line for Series cards (Watchwise extens
 
     const markup = widget.stockCardMarkup(candidate, 1);
 
-    // Title line first (§1.4: first rendered line gets cardText-first)
-    assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
+    // Title line first (§1.4: first rendered line gets cardText-first; the
+    // title is the stock textActionButton anchor, pinned in full above)
+    assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi><a [^>]*class="itemAction textActionButton"[^>]*>Severance<\/a><\/bdi><\/div>/);
 
     // Parent-title line second (§1.4: subsequent lines get cardText-secondary)
     // Note: apostrophe is escaped to &#39; per §1.8 escape-html set
@@ -284,7 +336,7 @@ test("stockCardMarkup emits year line for Movie and Series cards (§1.4.3)", () 
         ServerId: "server-abc"
     };
     const movieMarkup = widget.stockCardMarkup(movie, 0);
-    assert.match(movieMarkup, /<div class='cardText cardTextCentered cardText-first'><bdi>Arrival<\/bdi><\/div>/);
+    assert.match(movieMarkup, /<div class='cardText cardTextCentered cardText-first'><bdi><a [^>]*class="itemAction textActionButton"[^>]*>Arrival<\/a><\/bdi><\/div>/);
     assert.match(movieMarkup, /<div class='cardText cardTextCentered cardText-secondary'><bdi>2016<\/bdi><\/div>/);
 
     // Series with year
@@ -296,7 +348,7 @@ test("stockCardMarkup emits year line for Movie and Series cards (§1.4.3)", () 
         ServerId: "server-abc"
     };
     const seriesMarkup = widget.stockCardMarkup(series, 1);
-    assert.match(seriesMarkup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
+    assert.match(seriesMarkup, /<div class='cardText cardTextCentered cardText-first'><bdi><a [^>]*class="itemAction textActionButton"[^>]*>Severance<\/a><\/bdi><\/div>/);
     assert.match(seriesMarkup, /<div class='cardText cardTextCentered cardText-secondary'><bdi>2024<\/bdi><\/div>/);
 
     // No year → no year line
@@ -308,7 +360,7 @@ test("stockCardMarkup emits year line for Movie and Series cards (§1.4.3)", () 
     };
     const noYearMarkup = widget.stockCardMarkup(noYear, 2);
     // Should have title line but no year line after it
-    assert.match(noYearMarkup, /<div class='cardText cardTextCentered cardText-first'><bdi>Unknown Year<\/bdi><\/div>/);
+    assert.match(noYearMarkup, /<div class='cardText cardTextCentered cardText-first'><bdi><a [^>]*class="itemAction textActionButton"[^>]*>Unknown Year<\/a><\/bdi><\/div>/);
     assert.ok(!noYearMarkup.match(/cardText-secondary.*\d{4}/), "Should not emit year line when Year is missing");
 });
 
@@ -723,6 +775,35 @@ test("the fallback CSS subset covers the play overlay button (§1.6 markup style
     assert.ok(iconRule.includes("font-family:Material Icons"), "glyph font family (stock-1133.css)");
 });
 
+test("the fallback CSS subset covers the footer title anchor (§1.4.1 markup, compiled values)", () => {
+    // Review SPEC-F2: the title anchor is emitted in both render modes, so
+    // the drift path's CSS subset must reset its UA chrome — the stock
+    // stylesheet is absent by definition on this path. Values from the
+    // compiled v12.4 bundle (.textActionButton rules): inherited colour/
+    // font, transparent background, no border/padding, pointer cursor, no
+    // outline, no decoration, vertical-align middle; hover underlines like
+    // stock. Line overflow/ellipsis stay on the .cardText rules (the anchor
+    // is inline inside the centred line div).
+    const css = widget.fallbackCardCss();
+    const lines = css.split("\n");
+    const ruleFor = function (selector) {
+        return lines.find(function (line) { return line.includes(selector); }) || "";
+    };
+
+    const titleRule = ruleFor(".textActionButton{");
+    assert.ok(titleRule.includes("color:inherit"), "title anchor inherits colour (compiled)");
+    assert.ok(titleRule.includes("text-decoration:none"), "title anchor no underline (compiled)");
+    assert.ok(titleRule.includes("background:transparent"), "title anchor chrome reset: background");
+    assert.ok(titleRule.includes("border:0"), "title anchor chrome reset: border");
+    assert.ok(titleRule.includes("padding:0"), "title anchor chrome reset: padding");
+    assert.ok(titleRule.includes("cursor:pointer"), "title anchor chrome reset: cursor");
+    assert.ok(titleRule.includes("outline:none"), "title anchor chrome reset: outline");
+    assert.ok(titleRule.includes("vertical-align:middle"), "title anchor vertical-align (compiled)");
+
+    const hoverRule = ruleFor(".textActionButton:hover");
+    assert.ok(hoverRule.includes("text-decoration:underline"), "title anchor hover underline (compiled)");
+});
+
 test("stockCardMarkup escapes special characters in text and attribute contexts (§1.8)", () => {
     // Contract §1.8 (lines 305-311): escape-html set is " ' & < >
     // All dynamic text/attribute values must be escaped.
@@ -741,8 +822,13 @@ test("stockCardMarkup escapes special characters in text and attribute contexts 
     assert.match(markup, /data-id="id&quot;with&quot;quotes"/);
     assert.match(markup, /data-serverid="server&#39;abc"/);
 
-    // Text escaping: Name in title line and aria-label
-    assert.match(markup, /<bdi>The &lt;Important&gt; Film &amp; Co&#39;s &quot;Masterpiece&quot;<\/bdi>/);
+    // Text escaping: Name in the title anchor (title attribute AND body)
+    // and in the content anchor's aria-label
+    const escapedName = "The &lt;Important&gt; Film &amp; Co&#39;s &quot;Masterpiece&quot;";
+    assert.ok(
+        markup.includes('class="itemAction textActionButton" title="' + escapedName + '" data-action="link">' + escapedName + "</a>"),
+        "title anchor escapes its text in both attribute and body contexts"
+    );
     assert.match(markup, /aria-label="The &lt;Important&gt; Film &amp; Co&#39;s &quot;Masterpiece&quot;"/);
 
     // Parent title escaping (Series extension, but test the escaping logic)

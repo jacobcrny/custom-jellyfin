@@ -19,7 +19,7 @@ Checks (ticket #20 acceptance):
   3. play icon span click -> same (ancestor walk to the itemAction);
   4. content anchor click -> same (link action, handler-driven);
   5. series play click -> series detail hash (same degradation);
-  6. footer title text click -> same (body-click path, no itemAction);
+  6. footer title anchor click -> same (itemAction identity, §1.4.1);
   7. cardBox click -> same (body-click path);
   8. hero Open button -> hero candidate's detail hash (regression);
   9. "My Media" stock section hidden by heading match (regression, #17);
@@ -165,8 +165,8 @@ window.fetch = function (url) {
         movieCard.querySelector("a.itemAction"), movieHash);
       clickTarget("series play button click -> detail hash (OQ-2 degradation)",
         seriesCard.querySelector(".cardOverlayButton"), seriesHash);
-      clickTarget("series footer title click -> detail hash (body-click path)",
-        seriesCard.querySelector(".cardText-first"), seriesHash);
+      clickTarget("series footer title anchor click -> detail hash (itemAction identity)",
+        seriesCard.querySelector(".cardText-first a.textActionButton"), seriesHash);
       clickTarget("series cardBox click -> detail hash (body-click path)",
         seriesCard.querySelector(".cardBox"), seriesHash);
     } else {
