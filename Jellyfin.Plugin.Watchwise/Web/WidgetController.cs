@@ -27,10 +27,11 @@ public class WidgetController : ControllerBase
 
     /// <summary>
     /// Gets the widget JavaScript. Anonymous on purpose: the injected
-    /// &lt;script&gt; tag cannot carry an auth header, and the tracer widget
-    /// only renders hardcoded placeholder data (ticket #4). The real rows
-    /// endpoint stays authenticated (ADR-0001); ticket #8's widget fetches it
-    /// through ApiClient once the script has loaded.
+    /// &lt;script&gt; tag cannot carry an auth header. The shipped widget
+    /// (ticket #8) reads jellyfin-web's persisted credentials itself and
+    /// fetches /Watchwise/Rows via raw fetch() with a hand-built
+    /// Authorization header; the rows endpoint stays authenticated
+    /// (ADR-0001).
     /// </summary>
     /// <returns>The widget script, or 404 when the embedded resource is missing.</returns>
     [HttpGet("widget.js")]
