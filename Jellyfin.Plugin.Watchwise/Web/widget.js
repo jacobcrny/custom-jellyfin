@@ -229,6 +229,9 @@
     // "stock"; any signal missing → "fallback" (built-in styling +
     // admin warning), so the home never shows unstyled tiles.
     function decideStockCardPath(probe) {
+        if (!probe) {
+            return "fallback";
+        }
         var signals = ["itemsContainerUpgraded", "cardBox", "cardScalable", "cardPadderPortrait"];
         for (var i = 0; i < signals.length; i++) {
             if (probe[signals[i]] !== true) {
