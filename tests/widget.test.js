@@ -321,12 +321,12 @@ test("stockCardMarkup emits parent-title line for Series cards (Watchwise extens
 });
 
 test("stockCardMarkup emits year line for Movie and Series cards (§1.4.3)", () => {
-    // Contract §1.4.3 (lines 205-210): year line rules.
-    // - Movie: ProductionYear alone
-    // - Series with Status==='Continuing': "{0} - Present"
-    // - Series with EndDate + ProductionYear: "start - end"
-    // Expected values from en-us.json strings and cardBuilder.js logic.
-    
+    // Contract §1.4.3 (lines 205-210): the year line emits the candidate's
+    // year (Year -> ProductionYear, §5.3). Stock's range variants (Series
+    // "Continuing" -> "{0} - Present", EndDate -> "start - end") need fields
+    // outside the v0.2.0 candidate pipeline (CandidateDto carries no
+    // Status/EndDate), so Movie and Series both emit the simple single-year
+    // case (F4: comment aligned with what stockCardMarkup actually does).
     // Movie with year
     const movie = {
         Id: "movie-101",
@@ -373,7 +373,7 @@ test("stockCardMarkup emits the play overlay button inside cardScalable, after t
     // data-action="play", title "Play", icon span
     // "material-icons cardOverlayButtonIcon play_arrow" aria-hidden="true";
     // recentlyAdded.ts:92 passes overlayPlayButton:true for the movies/tvshows
-    // home rows, so stock home rows emit exactly this button for Video items.
+    // sections, so stock home sections emit exactly this button for Video items.
     // Placement (§1.6, line 264): inside cardScalable, after the anchor
     // (cardBuilder.js:988 order: content anchor, then overlayButtons).
     const candidate = {
@@ -820,9 +820,11 @@ test("the fallback CSS subset covers the footer title anchor (§1.4.1 markup, co
 test("stockCardMarkup escapes special characters in text and attribute contexts (§1.8)", () => {
     // Contract §1.8 (lines 305-311): escape-html set is " ' & < >
     // All dynamic text/attribute values must be escaped.
+    // Kind "Series" so the ParentTitle field actually emits (§1.4.2): the
+    // test asserts real escaped output, not a dead fixture field (S10).
     const candidate = {
         Id: 'id"with"quotes',
-        Kind: "Movie",
+        Kind: "Series",
         Name: "The <Important> Film & Co's \"Masterpiece\"",
         ServerId: "server'abc",
         Year: 2024,
@@ -834,6 +836,7 @@ test("stockCardMarkup escapes special characters in text and attribute contexts 
     // Attribute escaping: data-id, data-serverid, data-prefix
     assert.match(markup, /data-id="id&quot;with&quot;quotes"/);
     assert.match(markup, /data-serverid="server&#39;abc"/);
+    assert.match(markup, /data-prefix="THE"/);
 
     // Text escaping: Name in the title anchor (title attribute AND body)
     // and in the content anchor's aria-label
@@ -844,7 +847,11 @@ test("stockCardMarkup escapes special characters in text and attribute contexts 
     );
     assert.match(markup, /aria-label="The &lt;Important&gt; Film &amp; Co&#39;s &quot;Masterpiece&quot;"/);
 
-    // Parent title escaping (Series extension, but test the escaping logic)
-    // Note: candidate.Kind is "Movie" so parent-title won't emit, but we verify
-    // the escape function is applied when it would.
+    // Parent-title line escaping (§1.4.2 Series extension): the fixture is
+    // Kind "Series", so this asserts the line's real escaped output.
+    assert.match(
+        markup,
+        /<div class='cardText cardTextCentered cardText-secondary'><bdi>Test &amp; &lt;Verify&gt;<\/bdi><\/div>/,
+        "parent-title line escapes & < > in the text context"
+    );
 });

@@ -18,9 +18,9 @@ changelog: |-
   - Personalized home rows: a For You row ranked by your Taste profile, plus Because You Watched rows anchored to recent viewing
   - Widget injection with a delivery fallback chain: File Transformation, JavaScript Injector, or the direct index.html patch floor
   - Admin config page: row toggles plus opt-in post-playback refresh and hide-stock-rows branding
-  - Optional branding CSS that hides Jellyfin's stock home rows while the widget renders (snippet also served at /Watchwise/BrandingSnippet.css for manual copying)
+  - Optional branding CSS that hides Jellyfin's stock home sections while the widget renders (snippet also served at /Watchwise/BrandingSnippet.css for manual copying)
   - Release packaging: tagged releases build the plugin catalog artifact via CI
   - Stock-parity home cards: portrait-card skeleton and overflow containers built on the stock web client's own markup contract, with a feature-detected fallback path
   - Native playback delegation: play-overlay button and click resolution mirroring the stock item container (movie direct play, series next-up)
   - Lazy poster hydration through the stock lazy-image contract (data-src + inline background), with the signed-in server id as fallback
-  - Heading-match hiding of stock home rows, re-applied after client-side re-renders
+  - Heading-match hiding of stock home sections, re-applied after client-side re-renders

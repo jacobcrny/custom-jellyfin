@@ -10,7 +10,7 @@ Replaces `netflix-for-jellyfin` v3 (fresh plugin GUID, clean config slate). Libr
 - Architecture decision: [ADR-0001 — replace collection-based recommendations with a server API and injected rows](docs/adr/0001-replace-collections-with-api-and-injected-rows.md)
 - Spec: tracked in this repo's issues (`ready-for-agent`)
 
-## Branding: hide the stock home rows
+## Branding: hide the stock home sections
 
 Jellyfin's stock home sections can clash with the Watchwise rows. The plugin
 offers an opt-in toggle — **Hide Jellyfin's stock home sections while the
@@ -18,7 +18,7 @@ Watchwise band renders rows** — on its dashboard config page (default: off).
 Saving the page applies a marker-delimited snippet to the server's branding
 CSS (Dashboard → General → Branding, "Custom CSS"); turning the toggle off
 removes only that snippet, and your own CSS outside the markers is never
-touched. The snippet hides the stock rows only while the widget renders at
+touched. The snippet hides the stock sections only while the widget renders at
 least one row, so an empty or logged-out home never goes blank. Prefer to
 manage it by hand? The same snippet is served at
 `GET /Watchwise/BrandingSnippet.css` for manual copying.

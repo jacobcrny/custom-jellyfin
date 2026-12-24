@@ -295,8 +295,8 @@
         html += '</a>';
 
         // Play overlay button — ticket #20 deliverable 1, §1.6 mobile variant
-        // (cardBuilder.js:828-843). Variant decision: stock home rows pass
-        // overlayPlayButton:true for the movies/tvshows rows
+        // (cardBuilder.js:828-843). Variant decision: stock home sections
+        // pass overlayPlayButton:true for the movies/tvshows sections
         // (recentlyAdded.ts:92), and on mobile layouts that emits exactly this
         // button for Video items; the desktop hover-menu variant is rejected
         // because it requires playbackManager.canPlay() and UserData fields
@@ -535,6 +535,12 @@
     // instead of throwing — stock dereferences parentWithAttribute's null
     // at shortcuts.js:224-225.
 
+    // S5: the optional value parameter mirrors the stock helper's dual mode
+    // (dom.js parentWithAttribute: exact-value match when a value is passed,
+    // presence-only when omitted) — signature-faithful clone per contract
+    // §5.1. Watchwise's two call sites below use presence mode (data-action,
+    // data-id); the parameter stays so any value-mode caller matches stock
+    // semantics exactly.
     function parentWithAttribute(elem, name, value) {
         while (value ? elem.getAttribute(name) !== value : !elem.getAttribute(name)) {
             elem = elem.parentNode;
