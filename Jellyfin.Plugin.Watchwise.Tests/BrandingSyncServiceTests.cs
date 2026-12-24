@@ -142,6 +142,28 @@ public class BrandingSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Save_paths_mirror_the_server_event_surface()
+    {
+        var events = new List<string>();
+        _configManager.NamedConfigurationUpdating += (_, e) => events.Add("updating:" + e.Key);
+        _configManager.NamedConfigurationUpdated += (_, e) => events.Add("updated:" + e.Key);
+        _configManager.ConfigurationUpdated += (_, _) => events.Add("configuration-updated");
+
+        await _service.StartAsync(CancellationToken.None); // toggle off, no block: no save
+        _plugin.UpdateConfiguration(new PluginConfiguration { HideStockHomeRows = true });
+
+        // The server's SaveConfiguration(key, obj) fires the named pair around
+        // the write and never the plain ConfigurationUpdated event.
+        Assert.Equal(new[] { "updating:branding", "updated:branding" }, events);
+        Assert.Equal(1, _configManager.SaveCount);
+
+        // The parameterless save is the path that raises ConfigurationUpdated.
+        events.Clear();
+        _configManager.SaveConfiguration();
+        Assert.Equal(new[] { "configuration-updated" }, events);
+    }
+
+    [Fact]
     public async Task A_failing_config_store_degrades_to_a_logged_error_and_never_crashes_the_host()
     {
         _configManager.ThrowOnRead = true;
@@ -156,10 +178,11 @@ public class BrandingSyncServiceTests : IDisposable
     }
 
     /// <summary>
-    /// Fake server config store: only the "branding" key is real; every other
-    /// member throws (the sync never touches them). Mirrors the server's
-    /// semantics: an unknown key fails, and SaveConfiguration replaces the
-    /// cached instance.
+    /// Fake server config store: only the "branding" key is real; members the
+    /// fake does not model throw (the sync never touches them). Mirrors the
+    /// server's event semantics (BaseConfigurationManager): a named save fires
+    /// the updating/updated pair around the write, and the parameterless save
+    /// raises ConfigurationUpdated.
     /// </summary>
     private sealed class FakeServerConfigurationManager : IServerConfigurationManager
     {
@@ -198,9 +221,16 @@ public class BrandingSyncServiceTests : IDisposable
                 throw new ArgumentException("Expected configuration type is BrandingOptions");
             }
 
+            // The server's named save fires the updating event before the
+            // write and the updated event after it; mirror that pair so the
+            // fake's event surface matches the server's.
+            NamedConfigurationUpdating?.Invoke(this, new ConfigurationUpdateEventArgs(key, configuration));
+
             SaveCount++;
             LastSaved = options;
             Branding = options;
+
+            NamedConfigurationUpdated?.Invoke(this, new ConfigurationUpdateEventArgs(key, configuration));
         }
 
         public event EventHandler<EventArgs>? ConfigurationUpdated;
@@ -217,7 +247,13 @@ public class BrandingSyncServiceTests : IDisposable
 
         public ServerConfiguration Configuration => throw new NotImplementedException();
 
-        public void SaveConfiguration() => throw new NotImplementedException();
+        public void SaveConfiguration()
+        {
+            // The server's parameterless save persists every configuration and
+            // raises ConfigurationUpdated; mirror the observable behavior (the
+            // fake has nothing further to persist).
+            ConfigurationUpdated?.Invoke(this, EventArgs.Empty);
+        }
 
         public void ReplaceConfiguration(BaseApplicationConfiguration newConfiguration) => throw new NotImplementedException();
 
