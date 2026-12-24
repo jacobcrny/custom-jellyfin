@@ -53,6 +53,16 @@
  * rules under that class, so a cold start, a logged-out visitor, or a user
  * with both row toggles off never sees a blank home screen.
  *
+ * Heading-match hiding (issue #17 / ADR-0002): stock sections whose rendered
+ * heading matches the admin's hide list are hidden via a widget-owned class
+ * (watchwise-section-hidden). The hide list rides with the Rows envelope
+ * (HiddenHeadings), so hiding is not gated on rows being active — a cold
+ * start still hides. Matching is heading-based (order-independent: slots are
+ * generic and user-reorderable), normalised (trim, case-insensitive exact
+ * match), and re-applied after Jellyfin re-renders via the same
+ * MutationObserver. The hide-all toggle (HideStockHomeRows branding CSS)
+ * wins visually when on.
+ *
  * DOM facts this relies on, verified against the jellyfin-web 12.4 bundles
  * in the validation container (see docs/research/modern-layout-dom.md):
  * - The Modern layout is a hybrid: the React shell (#reactRoot -> #indexPage)
@@ -62,12 +72,17 @@
  *   section{i}"> slots and adds the homeSectionsContainer class (chunk 65126).
  * - destroySections wipes the container's innerHTML on navigation, so the
  *   widget re-inserts idempotently via a MutationObserver on document.body.
+ * - Stock section headings render as .sectionTitle elements inside the slots
+ *   (My Media: h2.sectionTitle; Recently Added: wrapped in a
+ *   sectionTitleContainer) — the rendered heading is the only stable section
+ *   identity, so heading-match hiding reads these elements (ADR-0002).
  */
 (function () {
     "use strict";
 
     var ROW_CLASS = "watchwiseRow"; // marker class: idempotency + styling hook
     var ROWS_ACTIVE_CLASS = "watchwise-rows-active"; // container class while rows render (branding-CSS gating, issue #11)
+    var HIDDEN_SECTION_CLASS = "watchwise-section-hidden"; // stock sections hidden by heading match (issue #17)
     var STYLE_ID = "watchwise-widget-style";
     var ROWS_URL = "/Watchwise/Rows";
     var WATCHLIST_URL = "/Watchwise/Watchlist";
@@ -77,11 +92,16 @@
     // ---- widget state ----
     // rows: parsed Rows array from the last successful fetch; null when there
     //   is nothing to render (logged out, fetch failed, or never fetched).
+    // hiddenHeadings: stock-section headings to hide from the last successful
+    //   envelope; null while unknown (logged out, fetch failed, never fetched).
+    //   The hide list rides with the envelope even when Rows is empty, so
+    //   heading hiding is not gated on rows being active (issue #17).
     // fetchedFingerprint: credential fingerprint the cached rows belong to;
     //   a change (login, logout, user switch) triggers a re-fetch.
     // watchlist: the current user's watchlist item ids (strings) — the hero
     //   button's state.
     var rows = null;
+    var hiddenHeadings = null;
     var fetchedFingerprint = null;
     var watchlist = [];
 
@@ -149,6 +169,39 @@
 
     function gradientFor(hue) {
         return "linear-gradient(160deg,hsl(" + hue + ",46%,32%),hsl(" + hue + ",52%,15%))";
+    }
+
+    // Parses the Rows endpoint's envelope (ticket #16/#17): the PascalCase
+    // wire keys "Rows" and "HiddenHeadings" are pinned by RowsControllerTests.
+    // Pure so the node harness (seam A2) can pin it; the fetch path treats a
+    // throw as a load failure (no band, no hiding).
+    function parseRowsEnvelope(text) {
+        var data = JSON.parse(text);
+        if (!data || typeof data !== "object" || !Array.isArray(data.Rows) || !Array.isArray(data.HiddenHeadings)) {
+            throw new Error("Rows endpoint did not return the rows envelope");
+        }
+        return { rows: data.Rows, hiddenHeadings: data.HiddenHeadings };
+    }
+
+    // Normalises a heading for comparison (ticket #17): trim whitespace on
+    // both sides, case-insensitive.
+    function normalizeHeading(text) {
+        return String(text == null ? "" : text).trim().toLowerCase();
+    }
+
+    // Pure heading-match logic (ticket #17 / ADR-0002): a stock section is
+    // hidden when its rendered heading matches an entry on the admin's hide
+    // list. Heading text is the only stable section identity — slots are
+    // generic and user-reorderable — so matching is exact (never substring
+    // or slot-position based), normalised case-insensitively.
+    function headingMatches(hiddenHeadings, headingText) {
+        var normalized = normalizeHeading(headingText);
+        for (var i = 0; i < hiddenHeadings.length; i++) {
+            if (normalizeHeading(hiddenHeadings[i]) === normalized) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Escape HTML special characters per jellyfin-web's escape-html set (§1.8):
@@ -414,13 +467,16 @@
             });
     }
 
-    // Fetches the rows for the signed-in user. A 401 means the token is no
-    // longer valid (logged out elsewhere): treated as logged out — no band.
+    // Fetches the rows envelope for the signed-in user (ticket #16/#17): the
+    // response carries the user's rows plus the admin's hide list. A 401 means
+    // the token is no longer valid (logged out elsewhere): treated as logged
+    // out — no band, no hiding.
     function fetchRows(cred) {
         return fetch(ROWS_URL, { headers: { Authorization: authHeader(cred) } })
             .then(function (response) {
                 if (response.status === 401) {
                     rows = null;
+                    hiddenHeadings = null;
                     return;
                 }
                 if (!response.ok) {
@@ -432,7 +488,9 @@
                 if (text === undefined) {
                     return;
                 }
-                rows = JSON.parse(text);
+                var envelope = parseRowsEnvelope(text);
+                rows = envelope.rows;
+                hiddenHeadings = envelope.hiddenHeadings;
             });
     }
 
@@ -718,7 +776,16 @@
             ".watchwiseRow .ww-btn-watchlist{background:rgba(255,255,255,.14);color:#fff}" +
             ".watchwiseRow .ww-rail{margin:30px 0}" +
             ".watchwiseRow .ww-rail-heading{font-size:1.06rem;font-weight:600;margin:0 2px 10px}" +
-            fallbackCardCss();
+            fallbackCardCss() + "\n" +
+            // Heading-match hiding (issue #17): widget-owned class on stock
+            // sections whose heading matched the hide list. display:none
+            // beats jellyfin-web's own section styling; the hide-all toggle's
+            // branding CSS (every stock section under .watchwise-rows-active,
+            // display:none !important) still wins visually when on — see
+            // applyHeadingHiding. The ww-scroller/ww-card/ww-poster rules the
+            // pre-#19 band used are gone with buildPosterCard (ticket #19):
+            // rows render through stock card markup now.
+            ".watchwise-section-hidden{display:none!important}";
         document.head.appendChild(style);
     }
 
@@ -780,6 +847,54 @@
         }
     }
 
+    // Heading-match hiding (issue #17 / ADR-0002): hides stock sections whose
+    // rendered heading matches the admin's hide list from the Rows envelope.
+    // Heading text is the only stable section identity — slots are generic
+    // and user-reorderable — so hiding is per heading, never per slot
+    // position (order-independent). Not gated on rows being active: the hide
+    // list rides with the envelope even when Rows is empty, so a cold start
+    // still hides. Re-applied on every DOM mutation (and after each fetch)
+    // so Jellyfin re-renders — navigation wipes the slots, reordering moves
+    // them — never resurrect a hidden section. Precedence: when the hide-all
+    // toggle (HideStockHomeRows) is on, its branding CSS hides every stock
+    // section under .watchwise-rows-active with display:none !important, so
+    // it wins visually; the widget does not need to know the toggle state.
+    function applyHeadingHiding() {
+        var container = document.querySelector("#homeTab .sections.homeSectionsContainer");
+        if (!container) {
+            return;
+        }
+        var sections = container.querySelectorAll(".verticalSection");
+        var i;
+        if (hiddenHeadings === null) {
+            // No envelope (logged out, fetch failed, or mid user-switch):
+            // nothing is known to hide — clear any residue so the stock home
+            // is never hidden on a guess.
+            for (i = 0; i < sections.length; i++) {
+                sections[i].classList.remove(HIDDEN_SECTION_CLASS);
+            }
+            return;
+        }
+        var hiddenAny = false;
+        for (i = 0; i < sections.length; i++) {
+            var title = sections[i].querySelector(".sectionTitle");
+            if (!title) {
+                continue; // heading-less slot: nothing to match against
+            }
+            if (headingMatches(hiddenHeadings, title.textContent)) {
+                sections[i].classList.add(HIDDEN_SECTION_CLASS);
+                hiddenAny = true;
+            } else {
+                sections[i].classList.remove(HIDDEN_SECTION_CLASS);
+            }
+        }
+        if (hiddenAny) {
+            // The hiding rule lives in the widget style block; make sure it
+            // is present even when no band renders (cold start).
+            ensureStyle();
+        }
+    }
+
     // Auth-state sync: re-fetches when the credential fingerprint changes
     // (login, logout, user switch); otherwise the cached rows are reused and
     // tryInsert re-inserts the band if destroySections wiped it.
@@ -791,6 +906,7 @@
         }
         fetchedFingerprint = fingerprint;
         rows = null;
+        hiddenHeadings = null;
         watchlist = [];
         removeBand();
         if (!cred) {
@@ -799,6 +915,7 @@
         Promise.all([fetchRows(cred), fetchWatchlist(cred)])
             .then(function () {
                 tryInsert();
+                applyHeadingHiding();
             })
             .catch(function (error) {
                 console.error("Watchwise widget: could not load " + ROWS_URL, error);
@@ -815,11 +932,14 @@
         refreshFromAuthState();
 
         // SPA navigation re-renders (or wipes) the sections container; re-sync
-        // on every DOM change. The handler is a localStorage read plus two
-        // querySelectors, cheap enough to keep for the page lifetime.
+        // on every DOM change. The handler is a localStorage read plus a few
+        // querySelectors, cheap enough to keep for the page lifetime. It also
+        // re-applies the heading-match hiding, so Jellyfin re-renders never
+        // resurrect a hidden stock section (issue #17).
         new MutationObserver(function () {
             refreshFromAuthState();
             tryInsert();
+            applyHeadingHiding();
         }).observe(document.body, { childList: true, subtree: true });
     }
 
@@ -832,6 +952,8 @@
         module.exports = {
             hueFor: hueFor,
             gradientFor: gradientFor,
+            parseRowsEnvelope: parseRowsEnvelope,
+            headingMatches: headingMatches,
             stockCardMarkup: stockCardMarkup,
             decideStockCardPath: decideStockCardPath,
             rowContainerMarkup: rowContainerMarkup,
