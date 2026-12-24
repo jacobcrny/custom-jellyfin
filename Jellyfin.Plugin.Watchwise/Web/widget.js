@@ -199,6 +199,14 @@
             html += "<div class='cardText cardTextCentered cardText-secondary'><bdi>" + escapeHtml(candidate.ParentTitle) + "</bdi></div>";
         }
 
+        // Year line (§1.4.3, lines 205-210): emit year when present.
+        // Contract §5.3 (line 550): Year maps to ProductionYear.
+        // Note: Complex cases (Status==='Continuing' → "{0} - Present", EndDate → "start - end")
+        // require additional fields not yet in CandidateDto; this emits the simple case.
+        if (candidate.Year) {
+            html += "<div class='cardText cardTextCentered cardText-secondary'><bdi>" + escapeHtml(candidate.Year) + "</bdi></div>";
+        }
+
         html += '</div>'; // cardFooter
 
         html += '</div>'; // cardBox
