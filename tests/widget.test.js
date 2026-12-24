@@ -23,3 +23,37 @@ test("gradientFor builds the expected CSS gradient shape for a hue", () => {
         "linear-gradient(160deg,hsl(120,46%,32%),hsl(120,52%,15%))"
     );
 });
+
+test("parseRowsEnvelope reads the rows and the hide list from the Rows envelope", () => {
+    // Envelope shape pinned by spec #14 / ticket #16: PascalCase wire keys
+    // "Rows" and "HiddenHeadings" (RowsControllerTests pins the serialization);
+    // the default hide list is ["My Media"] (spec #14). Expected values come
+    // from the spec, not from the implementation.
+    var envelope = JSON.stringify({
+        Rows: [
+            {
+                Heading: "For You",
+                Candidates: [
+                    { Id: "b6e0d3f2-1a2c-4d5e-8f90-a1b2c3d4e5f6", Kind: "Movie", Name: "Neon Horizon" },
+                ],
+            },
+        ],
+        HiddenHeadings: ["My Media"],
+    });
+    var parsed = widget.parseRowsEnvelope(envelope);
+    assert.deepStrictEqual(parsed.rows, [
+        {
+            Heading: "For You",
+            Candidates: [
+                { Id: "b6e0d3f2-1a2c-4d5e-8f90-a1b2c3d4e5f6", Kind: "Movie", Name: "Neon Horizon" },
+            ],
+        },
+    ]);
+    assert.deepStrictEqual(parsed.hiddenHeadings, ["My Media"]);
+
+    // Cold start (spec #14 story 9): a zero-row envelope still carries the
+    // hide list — hiding is not gated on rows being active.
+    var cold = widget.parseRowsEnvelope(JSON.stringify({ Rows: [], HiddenHeadings: ["My Media"] }));
+    assert.deepStrictEqual(cold.rows, []);
+    assert.deepStrictEqual(cold.hiddenHeadings, ["My Media"]);
+});
