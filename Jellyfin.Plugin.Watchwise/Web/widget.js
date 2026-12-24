@@ -151,9 +151,10 @@
         return { rows: data.Rows, hiddenHeadings: data.HiddenHeadings };
     }
 
-    // Normalises a heading for comparison (ticket #17): case-insensitive.
+    // Normalises a heading for comparison (ticket #17): trim whitespace on
+    // both sides, case-insensitive.
     function normalizeHeading(text) {
-        return String(text == null ? "" : text).toLowerCase();
+        return String(text == null ? "" : text).trim().toLowerCase();
     }
 
     // Pure heading-match logic (ticket #17 / ADR-0002): a stock section is
