@@ -94,3 +94,47 @@ test("stockCardMarkup emits parent-title line for Series cards (Watchwise extens
     const movieMarkup = widget.stockCardMarkup(movieCandidate, 2);
     assert.ok(!movieMarkup.includes("cardText-secondary"), "Movie cards should not emit parent-title line");
 });
+
+test("stockCardMarkup emits year line for Movie and Series cards (§1.4.3)", () => {
+    // Contract §1.4.3 (lines 205-210): year line rules.
+    // - Movie: ProductionYear alone
+    // - Series with Status==='Continuing': "{0} - Present"
+    // - Series with EndDate + ProductionYear: "start - end"
+    // Expected values from en-us.json strings and cardBuilder.js logic.
+    
+    // Movie with year
+    const movie = {
+        Id: "movie-101",
+        Kind: "Movie",
+        Name: "Arrival",
+        Year: 2016,
+        ServerId: "server-abc"
+    };
+    const movieMarkup = widget.stockCardMarkup(movie, 0);
+    assert.match(movieMarkup, /<div class='cardText cardTextCentered cardText-first'><bdi>Arrival<\/bdi><\/div>/);
+    assert.match(movieMarkup, /<div class='cardText cardTextCentered cardText-secondary'><bdi>2016<\/bdi><\/div>/);
+
+    // Series with year
+    const series = {
+        Id: "series-102",
+        Kind: "Series",
+        Name: "Severance",
+        Year: 2024,
+        ServerId: "server-abc"
+    };
+    const seriesMarkup = widget.stockCardMarkup(series, 1);
+    assert.match(seriesMarkup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
+    assert.match(seriesMarkup, /<div class='cardText cardTextCentered cardText-secondary'><bdi>2024<\/bdi><\/div>/);
+
+    // No year → no year line
+    const noYear = {
+        Id: "movie-103",
+        Kind: "Movie",
+        Name: "Unknown Year",
+        ServerId: "server-abc"
+    };
+    const noYearMarkup = widget.stockCardMarkup(noYear, 2);
+    // Should have title line but no year line after it
+    assert.match(noYearMarkup, /<div class='cardText cardTextCentered cardText-first'><bdi>Unknown Year<\/bdi><\/div>/);
+    assert.ok(!noYearMarkup.match(/cardText-secondary.*\d{4}/), "Should not emit year line when Year is missing");
+});
