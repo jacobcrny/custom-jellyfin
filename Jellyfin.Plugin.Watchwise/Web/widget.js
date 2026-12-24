@@ -34,6 +34,13 @@
  * per-user and idempotent). v1 renders no watchlist row; the toggle is
  * the whole feature.
  *
+ * Branding-CSS gating (issue #11): while the band renders at least one row,
+ * the widget adds the class watchwise-rows-active to the sections container
+ * and removes it whenever nothing renders (logged out, empty Rows, fetch
+ * failure). The optional hide-stock-rows branding snippet scopes its hiding
+ * rules under that class, so a cold start, a logged-out visitor, or a user
+ * with both row toggles off never sees a blank home screen.
+ *
  * DOM facts this relies on, verified against the jellyfin-web 12.4 bundles
  * in the validation container (see research notes modern-layout-dom.md):
  * - The Modern layout is a hybrid: the React shell (#reactRoot -> #indexPage)
@@ -48,6 +55,7 @@
     "use strict";
 
     var ROW_CLASS = "watchwiseRow"; // marker class: idempotency + styling hook
+    var ROWS_ACTIVE_CLASS = "watchwise-rows-active"; // container class while rows render (branding-CSS gating, issue #11)
     var STYLE_ID = "watchwise-widget-style";
     var ROWS_URL = "/Watchwise/Rows";
     var WATCHLIST_URL = "/Watchwise/Watchlist";
@@ -440,8 +448,10 @@
     }
 
     // Idempotent insert: adds the band as the first child of the home tab's
-    // sections container, above the stock home units. Returns true once the
-    // band is present. Empty rows render nothing (no marker element).
+    // sections container, above the stock home units, and marks the container
+    // with the rows-active class only while the band has visible content
+    // (branding-CSS gating, issue #11). Returns true once the band is
+    // present. Empty rows render nothing (no marker element, no class).
     function tryInsert() {
         if (rows === null || rows.length === 0) {
             return false;
@@ -450,23 +460,48 @@
         if (!container) {
             return false;
         }
-        if (container.querySelector("." + ROW_CLASS)) {
+        var existing = container.querySelector("." + ROW_CLASS);
+        if (existing) {
+            setRowsActiveClass(container, existing);
             return true; // already inserted for this render pass
         }
         if (!container.querySelector(".verticalSection")) {
             return false; // stock home units not rendered yet; wait for a mutation
         }
+        var band = buildBand(rows);
+        if (band.children.length === 0) {
+            return false; // nothing visible to render: no band, no gating class
+        }
         ensureStyle();
-        container.insertBefore(buildBand(rows), container.firstChild);
+        container.insertBefore(band, container.firstChild);
+        setRowsActiveClass(container, band);
         return true;
     }
 
+    // Toggles the rows-active class on the sections container: present only
+    // while the band has visible children. The optional hide-stock-rows
+    // branding snippet scopes its hiding rules under this class, so the stock
+    // home is hidden only while the Watchwise band actually renders rows.
+    function setRowsActiveClass(container, band) {
+        if (band.children.length > 0) {
+            container.classList.add(ROWS_ACTIVE_CLASS);
+        } else {
+            container.classList.remove(ROWS_ACTIVE_CLASS);
+        }
+    }
+
     // Removes the band (and with it any marker element) when there is nothing
-    // to render: logged out, or the Rows came back empty.
+    // to render: logged out, or the Rows came back empty. Also clears the
+    // rows-active gating class, so the stock home is never hidden while
+    // nothing renders.
     function removeBand() {
         var existing = document.querySelector("." + ROW_CLASS);
         if (existing) {
             existing.remove();
+        }
+        var container = document.querySelector("#homeTab .sections.homeSectionsContainer");
+        if (container) {
+            container.classList.remove(ROWS_ACTIVE_CLASS);
         }
     }
 
