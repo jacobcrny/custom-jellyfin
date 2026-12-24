@@ -139,6 +139,15 @@
         return "linear-gradient(160deg,hsl(" + hue + ",46%,32%),hsl(" + hue + ",52%,15%))";
     }
 
+    // Parses the Rows endpoint's envelope (ticket #16/#17): the PascalCase
+    // wire keys "Rows" and "HiddenHeadings" are pinned by RowsControllerTests.
+    // Pure so the node harness (seam A2) can pin it; the fetch path treats a
+    // throw as a load failure (no band, no hiding).
+    function parseRowsEnvelope(text) {
+        var data = JSON.parse(text);
+        return { rows: data.Rows, hiddenHeadings: data.HiddenHeadings };
+    }
+
     // A plugin-served image endpoint (the server also serves images without
     // auth on open instances; locked-down instances degrade to the gradient).
     function itemImage(itemId, imageType) {
@@ -553,6 +562,7 @@
         module.exports = {
             hueFor: hueFor,
             gradientFor: gradientFor,
+            parseRowsEnvelope: parseRowsEnvelope,
         };
     }
 })();
