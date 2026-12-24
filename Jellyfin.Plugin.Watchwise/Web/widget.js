@@ -322,7 +322,31 @@
 
         // Footer text lines (§1.4, lines 170-174)
         html += '<div class="cardFooter cardFooter-transparent">';
-        html += "<div class='cardText cardTextCentered cardText-first'><bdi>" + escapedName + "</bdi></div>";
+
+        // Title line — always a link via the stock textActionButton anchor
+        // (§1.4.1, cardBuilder.js:617-634 + shortcuts.js:465-474): the same
+        // identity attributes as the card root, class "itemAction
+        // textActionButton", escaped title + body, data-action="link",
+        // bdi-wrapped like the stock line renderer (cardBuilder.js:288-290).
+        // Stock-path clicks delegate natively through the container; on the
+        // fallback path resolveCardAction resolves the anchor (itemAction
+        // self-check). Deliberate attribute decisions (§1.4.1 artifact
+        // note): data-mediatype is "Video" — candidates are Movie/Series
+        // Video items — and data-channelid is OMITTED: stock interpolates
+        // item.ChannelId unconditionally and emits the literal "undefined"
+        // for items without a channel (shortcuts.js:466); only Photo/
+        // Program delegation reads it, so the clean omission wins.
+        html += "<div class='cardText cardTextCentered cardText-first'><bdi>" +
+            '<a href="' + routeUrl + '"' +
+            ' data-id="' + escapeHtml(itemId) + '"' +
+            ' data-serverid="' + escapeHtml(serverId) + '"' +
+            ' data-type="' + escapeHtml(kind) + '"' +
+            ' data-mediatype="Video"' +
+            ' data-isfolder="false"' +
+            ' class="itemAction textActionButton"' +
+            ' title="' + escapedName + '"' +
+            ' data-action="link">' + escapedName + '</a>' +
+            '</bdi></div>';
 
         // Watchwise extension (§1.4.2, lines 196-204): Series cards emit parent-title line.
         // Stock emits NO parent-title line for Series items (only Episode/Season cards
@@ -413,10 +437,11 @@
     // hover approximation, 33.33%/25%/20%/16.67% portrait widths. Every rule
     // is scoped under the .watchwiseRow band marker so it cannot leak into
     // the stock home. Ticket #20 adds the play-overlay button rules (the
-    // button is emitted in both render modes, §1.6 mobile variant); still
-    // omitted: the hover-menu/FAB rows (Watchwise never emits the desktop
-    // hover-menu variant — §1.6 decision) and the show-focus rows (TV
-    // keyboard-nav states the desktop band never emits).
+    // button is emitted in both render modes, §1.6 mobile variant); review
+    // SPEC-F2 adds the footer-title anchor chrome (§1.4.1, emitted in both
+    // render modes too). Still omitted: the hover-menu/FAB rows (Watchwise
+    // never emits the desktop hover-menu variant — §1.6 decision) and the
+    // show-focus rows (TV keyboard-nav states the desktop band never emits).
     function fallbackCardCss() {
         return [
             // Row layout (§4 "Row layout"): the fallback container is a plain
@@ -449,6 +474,16 @@
             ".watchwiseRow .ww-fallback .cardText-first{padding-top:.24em}",
             ".watchwiseRow .ww-fallback .cardText-secondary{font-size:86%}",
             ".watchwiseRow .ww-fallback .cardTextCentered{text-align:center!important}",
+            // Footer-title anchor chrome (review SPEC-F2, §1.4.1): the anchor
+            // is emitted in both render modes, so the drift path resets its
+            // UA chrome with the compiled v12.4 .textActionButton values
+            // (inherited colour/font, transparent background, no border/
+            // padding/outline, pointer cursor, vertical-align middle) plus
+            // the stock hover underline. Line overflow/ellipsis stay on the
+            // .cardText rules above (the anchor is inline in the centred
+            // line div).
+            ".watchwiseRow .ww-fallback .textActionButton{color:inherit;font-family:inherit;font-size:inherit;background:transparent;border:0;padding:0;cursor:pointer;outline:none;text-decoration:none;vertical-align:middle}",
+            ".watchwiseRow .ww-fallback .textActionButton:hover{text-decoration:underline}",
             // Portrait widths (§4 "Portrait widths": base + breakpoints).
             ".watchwiseRow .ww-fallback .portraitCard{width:33.33%}",
             "@media(max-width:50em){.watchwiseRow .ww-fallback .cardBox-bottompadded{margin-bottom:1.2em}}",
