@@ -257,10 +257,17 @@
         html += '<div class="cardScalable">';
         html += '<div class="cardPadder cardPadder-portrait"></div>';
 
-        // Content anchor (§1.3, lines 136-141)
+        // Content anchor (§1.3, lines 136-141). The stock lazy-image contract
+        // is `lazy` + data-src (cardBuilder.js:873); ticket #21 demo finding:
+        // without data-src the post-insert hydrator below has nothing to load
+        // and the poster area stays blank. The URL is the same endpoint the
+        // hero backdrop path uses and the server serves without auth on open
+        // instances (locked-down instances degrade via the error path in
+        // fillLazyImageElement).
         html += '<a href="' + routeUrl + '"' +
             ' data-action="link"' +
             ' class="cardImageContainer coveredImage cardContent itemAction lazy"' +
+            ' data-src="' + escapeHtml(itemImage(itemId, "Primary")) + '"' +
             ' aria-label="' + escapedName + '"' +
             ' role="img">';
         html += '</a>';
@@ -936,6 +943,68 @@
         document.head.appendChild(style);
     }
 
+    // Ticket #21 (demo finding, AC-c): hydrate the stock lazy-image contract.
+    // Stock sections call imageLoader.lazyChildren() after inserting cards
+    // (emby-itemscontainer.js refreshItems), but an injected script cannot
+    // reach the web client's ES-module imageLoader — the card contract (§1.3)
+    // advises setting the background inline instead. fillLazyImageElement
+    // mirrors imageLoader.fillImageElement (imageLoader.js:108-135): preload,
+    // then inline background, drop data-src, fade in with the stock CSS
+    // classes. The lazy elements are always the band's content anchors (the
+    // hero uses a plain <img> with src), so the IMG branch of the stock
+    // filler is unnecessary here.
+    function fillLazyImageElement(elem, url) {
+        var preloader = new Image();
+        preloader.src = url;
+        elem.classList.add("lazy-hidden");
+        preloader.addEventListener("load", function () {
+            requestAnimationFrame(function () {
+                elem.style.backgroundImage = "url('" + url + "')";
+                elem.removeAttribute("data-src");
+                elem.classList.add("lazy-image-fadein");
+                elem.classList.remove("lazy-hidden");
+            });
+        });
+        // Stock has no error path; a locked-down instance (image endpoint
+        // 401/404) would otherwise leave the card stuck at opacity 0 via
+        // .lazy-hidden. Never strand it: drop the class and leave the poster
+        // area blank instead.
+        preloader.addEventListener("error", function () {
+            elem.classList.remove("lazy-hidden");
+        });
+    }
+
+    function hydrateLazyImages(container) {
+        var lazyEls = container.querySelectorAll(".lazy[data-src]");
+        var i;
+        if (lazyEls.length === 0) {
+            return;
+        }
+        if (typeof IntersectionObserver !== "function") {
+            for (i = 0; i < lazyEls.length; i++) {
+                fillLazyImageElement(lazyEls[i], lazyEls[i].getAttribute("data-src"));
+            }
+            return;
+        }
+        // 200px mirrors the stock lazy loader's preload margin
+        // (lazyLoaderIntersectionObserver rootMargin:"200px").
+        var observer = new IntersectionObserver(function (entries, obs) {
+            var j;
+            for (j = 0; j < entries.length; j++) {
+                if (entries[j].isIntersecting) {
+                    var src = entries[j].target.getAttribute("data-src");
+                    if (src) {
+                        fillLazyImageElement(entries[j].target, src);
+                        obs.unobserve(entries[j].target);
+                    }
+                }
+            }
+        }, { rootMargin: "200px" });
+        for (i = 0; i < lazyEls.length; i++) {
+            observer.observe(lazyEls[i]);
+        }
+    }
+
     // Idempotent insert: adds the band as the first child of the home tab's
     // sections container, above the stock home units, and marks the container
     // with the rows-active class only while the band has visible content
@@ -964,6 +1033,10 @@
         ensureStyle();
         container.insertBefore(band, container.firstChild);
         setRowsActiveClass(container, band);
+        // Ticket #21: hydrate the band's lazy posters right after insert —
+        // the stock post-insert hook (imageLoader.lazyChildren) never sees
+        // this container, so the band would render blank posters otherwise.
+        hydrateLazyImages(band);
         return true;
     }
 
