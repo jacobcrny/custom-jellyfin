@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Jellyfin.Plugin.Watchwise.Tests;
 
 /// <summary>
-/// Seam A (pure) for the branding sync service: a fake
+/// Seam: the branding sync service. A fake
 /// <see cref="IServerConfigurationManager"/> stands in for the server's config
 /// store, and a stub plugin supplies the toggle through the injected
 /// configuration accessor (the repo's established pattern —
