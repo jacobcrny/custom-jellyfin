@@ -119,7 +119,7 @@ test("stockCardMarkup emits the skeleton structure for a movie card (contract §
     assert.match(markup, /data-id="movie-123"/);
     assert.match(markup, /data-type="Movie"/);
     assert.match(markup, /data-mediatype="Video"/);
-    assert.match(markup, /data-prefix="SEV"/);  // First 3 chars of Name, uppercased
+    assert.match(markup, /data-prefix="SEV"/);  // No SortName here: first 3 chars of Name, uppercased (fallback)
     assert.match(markup, /class="card portraitCard card-hoverable card-withuserdata"/);
 
     // Structure (§1.1 skeleton)
@@ -136,6 +136,25 @@ test("stockCardMarkup emits the skeleton structure for a movie card (contract §
     // Footer text lines (§1.4)
     assert.match(markup, /<div class="cardFooter cardFooter-transparent">/);
     assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
+});
+
+test("stockCardMarkup derives data-prefix from SortName, falling back to Name (contract §1.1, review F3)", () => {
+    // Contract §1.1 (cardBuilder.js:942-948, 988): data-prefix is the first
+    // 3 chars of SortName || Name, uppercased — the same source stock uses
+    // for alphabetical grouping. The wire now carries SortName (the SPEC-F1
+    // pipeline), so the prefix prefers it; a candidate without one falls
+    // back to Name (the skeleton test above pins that path).
+    const withSortName = widget.stockCardMarkup(
+        { Id: "movie-456", Kind: "Movie", Name: "Arrival", SortName: "Zephyr", ServerId: "server-abc" },
+        0
+    );
+    assert.match(withSortName, /data-prefix="ZEP"/);
+
+    const withoutSortName = widget.stockCardMarkup(
+        { Id: "movie-789", Kind: "Movie", Name: "Severance", ServerId: "server-abc" },
+        0
+    );
+    assert.match(withoutSortName, /data-prefix="SEV"/);
 });
 
 test("stockCardMarkup emits the stock lazy-image data-src on the content anchor (§1.3, ticket #21)", () => {
