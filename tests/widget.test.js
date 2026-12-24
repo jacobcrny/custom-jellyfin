@@ -439,6 +439,55 @@ test("the drift path ships a §4-derived CSS subset and a Watchwise-prefixed adm
     assert.ok(widget.fallbackWarning.length > 0);
 });
 
+test("the fallback CSS subset covers the play overlay button (§1.6 markup styled with §4 values)", () => {
+    // Ticket #20: the play overlay button is emitted in both render modes, so
+    // the drift path's §4-derived CSS subset must style it — the stock
+    // stylesheet is absent by definition on this path. Expected literals from
+    // contract note §1.6 (markup) + §4 / compiled v12.4 bundle (values):
+    // - position:    .cardOverlayButton-br{bottom:0;position:absolute} +
+    //                [dir=ltr] right:0        (card.scss:458-466, compiled)
+    // - button base: .cardOverlayButton{color:rgba(255,255,255,.76);
+    //                margin:0;z-index:1;padding:.75em;font-size:88%}
+    //                (card.scss:445-456, compiled)
+    // - chrome reset: border:0;background:transparent;cursor:pointer —
+    //                stock gets these from the paper-icon-button-light
+    //                element styles (compiled: background:transparent;
+    //                border:0;cursor:pointer), unreachable on the drift path.
+    // - icon circle: .cardOverlayButtonIcon{background-color:rgba(0,0,0,.7);
+    //                border-radius:100em;width:1.5em;height:1.5em;
+    //                font-size:1.6695652174em}   (card.scss:471-481, compiled)
+    // - glyph:       font-family:Material Icons + ligatures
+    //                (.material-icons rule, stock-1133.css chunk — the font
+    //                chunk is separate from the card stylesheet, but declaring
+    //                it here keeps the glyph correct even if that chunk drifts)
+    const css = widget.fallbackCardCss();
+    const lines = css.split("\n");
+    const ruleFor = function (selector) {
+        return lines.find(function (line) { return line.includes(selector); }) || "";
+    };
+
+    const brRule = ruleFor(".cardOverlayButton-br");
+    assert.ok(brRule.includes("position:absolute"), "overlay button positioning (§4)");
+    assert.ok(brRule.includes("bottom:0"), "overlay button bottom:0 (§4)");
+    assert.ok(brRule.includes("right:0"), "overlay button right:0, ltr (§4)");
+
+    const btnRule = ruleFor(".cardOverlayButton{");
+    assert.ok(btnRule.includes("rgba(255,255,255,.76)"), "overlay button colour (§4)");
+    assert.ok(btnRule.includes("padding:.75em"), "overlay button padding (§4)");
+    assert.ok(btnRule.includes("z-index:1"), "overlay button z-index (§4)");
+    assert.ok(btnRule.includes("border:0"), "button chrome reset: border");
+    assert.ok(btnRule.includes("background:transparent"), "button chrome reset: background");
+    assert.ok(btnRule.includes("cursor:pointer"), "button chrome reset: cursor");
+
+    const iconRule = ruleFor(".cardOverlayButtonIcon");
+    assert.ok(iconRule.includes("background-color:rgba(0,0,0,.7)"), "icon circle background (§4)");
+    assert.ok(iconRule.includes("border-radius:100em"), "icon circle radius (§4)");
+    assert.ok(iconRule.includes("width:1.5em"), "icon circle width (§4)");
+    assert.ok(iconRule.includes("height:1.5em"), "icon circle height (§4)");
+    assert.ok(iconRule.includes("font-size:1.6695652174em"), "icon font-size (compiled)");
+    assert.ok(iconRule.includes("font-family:Material Icons"), "glyph font family (stock-1133.css)");
+});
+
 test("stockCardMarkup escapes special characters in text and attribute contexts (§1.8)", () => {
     // Contract §1.8 (lines 305-311): escape-html set is " ' & < >
     // All dynamic text/attribute values must be escaped.
