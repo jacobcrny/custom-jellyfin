@@ -257,6 +257,12 @@
                 cardsHtml +
                 "</div>";
         }
+        if (mode === "fallback") {
+            // §5.1: plain div, no custom-element host attribute. The
+            // ww-fallback marker scopes the Watchwise-owned CSS subset that
+            // replaces the missing stock stylesheet (deliverable 3).
+            return '<div class="itemsContainer ww-fallback">' + cardsHtml + "</div>";
+        }
     }
 
     // A plugin-served image endpoint (the server also serves images without
