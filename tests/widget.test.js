@@ -190,6 +190,25 @@ test("decideStockCardPath falls back when any known stock signal is missing", ()
     assert.strictEqual(widget.decideStockCardPath(undefined), "fallback");
 });
 
+test("rowContainerMarkup builds the stock overflow-row container (contract §3.3, §2.1)", () => {
+    // Contract note §3.3 (libraryTiles.ts:21-22): stock horizontal rows wrap
+    // their cards in an emby-itemscontainer inside the row; §2.1: the click
+    // delegation is registered per-container (attachedCallback), and stock
+    // usage is <div is="emby-itemscontainer" class="itemsContainer …">.
+    // Ticket #19 AC: cards render inside the stock section container element,
+    // inheriting stock sizing/shape/margins/radius/hover.
+    const markup = widget.rowContainerMarkup("stock", '<div class="card"></div>');
+
+    // The is="emby-itemscontainer" host element (delegation + upgrade target).
+    assert.match(markup, /^<div is="emby-itemscontainer" /);
+    // Stock row classes (§3.3 overflow variant): itemsContainer + the home
+    // row's scroll/focus classes.
+    assert.match(markup, /class="itemsContainer scrollSlider focuscontainer-x"/);
+    // The cards ride inside the container.
+    assert.ok(markup.includes('<div class="card"></div>'), "cards must be inside the container");
+    assert.ok(markup.endsWith("</div>"), "container must be closed");
+});
+
 test("stockCardMarkup escapes special characters in text and attribute contexts (§1.8)", () => {
     // Contract §1.8 (lines 305-311): escape-html set is " ' & < >
     // All dynamic text/attribute values must be escaped.
