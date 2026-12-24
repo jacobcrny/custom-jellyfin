@@ -552,6 +552,7 @@
     if (typeof module !== "undefined" && module && module.exports) {
         module.exports = {
             hueFor: hueFor,
+            gradientFor: gradientFor,
         };
     }
 })();
