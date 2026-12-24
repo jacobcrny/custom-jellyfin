@@ -390,23 +390,40 @@ public class InjectionDeliveryTests
     {
         var script = File.ReadAllText(FindRepoFile("scripts", "injection", "apply_patch.py"));
 
-        foreach (var (constantName, expected) in new (string Name, string Value)[]
-        {
+        AssertScriptDeclaresConstants(script, "apply_patch.py",
             ("BEGIN_MARKER", FtRowInjector.BeginMarker),
             ("END_MARKER", FtRowInjector.EndMarker),
             ("WIDGET_SCRIPT_TAG", FtRowInjector.WidgetScriptTag),
-            ("CLOSE_BODY", FtRowInjector.CloseBody),
-        })
-        {
-            var match = Regex.Match(script, constantName + @"\s*=\s*(['""])(.*?)\1");
-            Assert.True(match.Success, $"apply_patch.py must declare {constantName}");
-            Assert.Equal(expected, match.Groups[2].Value);
-        }
+            ("CLOSE_BODY", FtRowInjector.CloseBody));
 
         // The block formula: leading newline, begin marker, script tag, end
         // marker, trailing newline — the same bytes FtRowInjector.InjectionBlock
         // produces, so the floor patch and the FT path serve identical HTML.
         Assert.Matches(@"block\s*=\s*f""\\n\{BEGIN_MARKER\}\\n\{WIDGET_SCRIPT_TAG\}\\n\{END_MARKER\}\\n""", script);
+    }
+
+    [Fact]
+    public void Delivery_matrix_script_constants_match_the_csharp_injection_block()
+    {
+        // delivery_matrix.py claims its markers stay byte-identical to
+        // FtRowInjector / apply_patch.py; pin them here so drift fails the
+        // build instead of the live delivery matrix.
+        var script = File.ReadAllText(FindRepoFile("scripts", "injection", "delivery_matrix.py"));
+
+        AssertScriptDeclaresConstants(script, "delivery_matrix.py",
+            ("BEGIN_MARKER", FtRowInjector.BeginMarker),
+            ("WIDGET_SCRIPT_TAG", FtRowInjector.WidgetScriptTag));
+    }
+
+    private static void AssertScriptDeclaresConstants(
+        string script, string fileName, params (string Name, string Value)[] constants)
+    {
+        foreach (var (constantName, expected) in constants)
+        {
+            var match = Regex.Match(script, constantName + @"\s*=\s*(['""])(.*?)\1");
+            Assert.True(match.Success, $"{fileName} must declare {constantName}");
+            Assert.Equal(expected, match.Groups[2].Value);
+        }
     }
 
     private static string FindRepoFile(params string[] relativeParts)
