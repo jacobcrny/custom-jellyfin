@@ -309,9 +309,11 @@ public class InjectionDeliveryTests
         Assert.False(mirror.Module);
         Assert.True(mirror.Enabled);
 
-        // The tracer widget fetches the anonymous stub endpoint and must
-        // behave identically on every delivery path, so it stays anonymous;
-        // ticket #8's widget flips this to true or gates on the auth state.
+        // requiresAuthentication stays false by the ticket #8 decision (see
+        // InjectionPayloads.BuildJavaScriptInjectorPayload): the widget gates
+        // its own rendering on the auth state it reads from localStorage and
+        // sends the MediaBrowser auth header itself, so every delivery path
+        // behaves identically.
         Assert.False(mirror.RequiresAuthentication);
 
         Assert.Equal(Plugin.PluginId.ToString(), mirror.PluginId);
