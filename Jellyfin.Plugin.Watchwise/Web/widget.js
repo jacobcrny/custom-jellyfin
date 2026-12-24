@@ -265,6 +265,71 @@
         }
     }
 
+    // Ticket #19 deliverable 3: the drift path's admin warning (user story 7:
+    // the admin learns a jellyfin-web upgrade changed the card contract).
+    // console.warn carries this with the "Watchwise" prefix so it is findable
+    // in the browser console.
+    var fallbackWarning = "Watchwise: jellyfin-web stock card classes not found — rendering built-in card styling instead (the stock card contract may have changed in a jellyfin-web upgrade).";
+
+    // Ticket #19 deliverable 3: the Watchwise-owned CSS subset that replaces
+    // the stock stylesheet when the probe fails (drift policy: the home never
+    // shows unstyled tiles). Every value is derived from contract note §4's
+    // table (lines 473-488, cross-checked against the compiled v12.4 bundle):
+    // .6em card margin, 150% portrait padder, .2em image/content radius,
+    // .3em .3em .5em .3em footer padding, .06em 2px text padding, scale(1.07)
+    // hover approximation, 33.33%/25%/20%/16.67% portrait widths. Every rule
+    // is scoped under the .watchwiseRow band marker so it cannot leak into
+    // the stock home. Deliberately omitted: the overlay-container/FAB rows
+    // (the current card markup emits no overlay — ticket #20 owns the play
+    // overlay) and the show-focus rows (TV keyboard-nav states the desktop
+    // band never emits).
+    function fallbackCardCss() {
+        return [
+            // Row layout (§4 "Row layout"): the fallback container is a plain
+            // flex row like the stock .itemsContainer.
+            ".watchwiseRow .ww-fallback{display:flex}",
+            // Band scroll chrome for both render modes: the stock overflow
+            // variant scrolls inside its emby-scroller parent (§3.3), which
+            // the band omits, so the row container scrolls itself.
+            ".watchwiseRow .itemsContainer{overflow-x:auto;scrollbar-width:none}",
+            ".watchwiseRow .itemsContainer::-webkit-scrollbar{display:none}",
+            // Card base (§4 "Card base").
+            ".watchwiseRow .ww-fallback .card{display:block;cursor:pointer;flex-shrink:0;contain:layout style}",
+            // Card margin (§4 "Card margin").
+            ".watchwiseRow .ww-fallback .cardBox{margin:.6em}",
+            // Bottom padding under the text footer (§4 "Bottom padding").
+            ".watchwiseRow .ww-fallback .cardBox-bottompadded{margin-bottom:1.8em}",
+            // Scalable container (§4, compiled bundle).
+            ".watchwiseRow .ww-fallback .cardScalable{contain:layout style;position:relative}",
+            // Portrait aspect (§4 "Portrait aspect": padding-bottom:150%).
+            ".watchwiseRow .ww-fallback .cardPadder-portrait{contain:strict;padding-bottom:150%}",
+            // Image radius + cover sizing (§4 "Image radius").
+            ".watchwiseRow .ww-fallback .cardImageContainer{border-radius:.2em;background-size:cover}",
+            // Content anchor: absolute over the padder (§4 "Image radius").
+            ".watchwiseRow .ww-fallback .cardContent{border-radius:.2em;position:absolute;top:0;right:0;bottom:0;left:0}",
+            // Footer padding (§4 "Footer padding").
+            ".watchwiseRow .ww-fallback .cardFooter{padding:.3em .3em .5em .3em;position:relative}",
+            // Text lines (§4 "Text lines") + first/secondary variants
+            // (compiled bundle).
+            ".watchwiseRow .ww-fallback .cardText{padding:.06em 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+            ".watchwiseRow .ww-fallback .cardText-first{padding-top:.24em}",
+            ".watchwiseRow .ww-fallback .cardText-secondary{font-size:86%}",
+            ".watchwiseRow .ww-fallback .cardTextCentered{text-align:center!important}",
+            // Portrait widths (§4 "Portrait widths": base + breakpoints).
+            ".watchwiseRow .ww-fallback .portraitCard{width:33.33%}",
+            "@media(max-width:50em){.watchwiseRow .ww-fallback .cardBox-bottompadded{margin-bottom:1.2em}}",
+            "@media(min-width:43.75em){.watchwiseRow .ww-fallback .portraitCard{width:25%}}",
+            "@media(min-width:50em){.watchwiseRow .ww-fallback .portraitCard{width:20%}}",
+            "@media(min-width:75em){.watchwiseRow .ww-fallback .portraitCard{width:16.67%}}",
+            // Hover approximation of the stock scale (§4 "Hover/focus
+            // scale": scale(1.07), 200ms ease-out transition). Stock applies
+            // it on :focus with show-animation; the desktop fallback
+            // approximates it on :hover.
+            ".watchwiseRow .ww-fallback .card>.cardBox{transition:transform .2s ease-out}",
+            ".watchwiseRow .ww-fallback .card:hover>.cardBox{transform:scale(1.07)}"
+        ].join("\n");
+    }
+
     // A plugin-served image endpoint (the server also serves images without
     // auth on open instances; locked-down instances degrade to the gradient).
     function itemImage(itemId, imageType) {
@@ -682,6 +747,8 @@
             stockCardMarkup: stockCardMarkup,
             decideStockCardPath: decideStockCardPath,
             rowContainerMarkup: rowContainerMarkup,
+            fallbackCardCss: fallbackCardCss,
+            fallbackWarning: fallbackWarning,
         };
     }
 })();
