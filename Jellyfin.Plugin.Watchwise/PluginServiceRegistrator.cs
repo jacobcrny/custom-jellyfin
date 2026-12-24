@@ -5,10 +5,12 @@ using Jellyfin.Plugin.Watchwise.Injection;
 using Jellyfin.Plugin.Watchwise.Services;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Watchwise;
 
@@ -69,9 +71,12 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // marker block inside the server's branding CustomCss at startup and
         // on every plugin configuration save. IServerConfigurationManager is
         // registered by the server; the service subscribes to
-        // Plugin.ConfigurationSaved itself when it starts.
-        serviceCollection.AddSingleton<BrandingSyncService>();
+        // Plugin.ConfigurationSaved itself when it starts. The configuration
+        // accessor mirrors the one above, so the toggle is read live.
         serviceCollection.AddSingleton<IHostedService>(serviceProvider =>
-            serviceProvider.GetRequiredService<BrandingSyncService>());
+            new BrandingSyncService(
+                serviceProvider.GetRequiredService<IServerConfigurationManager>(),
+                static () => Plugin.Instance?.Configuration ?? new PluginConfiguration(),
+                serviceProvider.GetRequiredService<ILogger<BrandingSyncService>>()));
     }
 }

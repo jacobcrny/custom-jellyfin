@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.Watchwise.Configuration;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Model.Branding;
@@ -30,6 +31,7 @@ public sealed class BrandingSyncService : IHostedService
     private const string BrandingConfigurationKey = "branding";
 
     private readonly IServerConfigurationManager _serverConfigurationManager;
+    private readonly Func<PluginConfiguration> _configuration;
     private readonly ILogger<BrandingSyncService> _logger;
     private readonly object _gate = new();
 
@@ -37,12 +39,15 @@ public sealed class BrandingSyncService : IHostedService
     /// Initializes a new instance of the <see cref="BrandingSyncService"/> class.
     /// </summary>
     /// <param name="serverConfigurationManager">The server's configuration manager, for the branding read-modify-write.</param>
+    /// <param name="configuration">Reads the current plugin configuration (the toggle lives there); injected so tests can pin it, exactly like <see cref="Services.PlaybackRefreshHook"/>.</param>
     /// <param name="logger">The plugin logger.</param>
     public BrandingSyncService(
         IServerConfigurationManager serverConfigurationManager,
+        Func<PluginConfiguration> configuration,
         ILogger<BrandingSyncService> logger)
     {
         _serverConfigurationManager = serverConfigurationManager;
+        _configuration = configuration;
         _logger = logger;
     }
 
@@ -76,7 +81,7 @@ public sealed class BrandingSyncService : IHostedService
         {
             lock (_gate)
             {
-                var hideEnabled = Plugin.Instance?.Configuration?.HideStockHomeRows ?? false;
+                var hideEnabled = _configuration().HideStockHomeRows;
 
                 var options = _serverConfigurationManager.GetConfiguration<BrandingOptions>(BrandingConfigurationKey);
                 var current = options.CustomCss ?? string.Empty;

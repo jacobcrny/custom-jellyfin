@@ -11,6 +11,10 @@ namespace Jellyfin.Plugin.Watchwise.Tests;
 /// invariants and catalog consistency. Loading the plugin into a live Jellyfin
 /// 12.4 instance is verified on the throwaway instance (ticket #1), not here.
 /// </summary>
+// Constructs Plugin, which mutates the static Plugin.Instance: serialized with
+// every other test class that touches the plugin's statics (xunit runs
+// collections in parallel by default).
+[Collection("WatchwisePluginStatic")]
 public class PluginIdentityTests
 {
     // netflix-for-jellyfin v3's plugin GUID, from its manifest.json — the
