@@ -226,6 +226,50 @@ test("rowContainerMarkup falls back to a plain itemsContainer div when the probe
     assert.ok(markup.endsWith("</div>"), "container must be closed");
 });
 
+test("the drift path ships a §4-derived CSS subset and a Watchwise-prefixed admin warning", () => {
+    // Ticket #19 deliverable 3: when the probe fails, render with
+    // Watchwise-owned CSS approximating the stock look (values derived from
+    // contract note §4's table) and log a warning for the admin with a clear
+    // "Watchwise" prefix — the home never shows unstyled tiles.
+    const css = widget.fallbackCardCss();
+
+    // Expected literals from contract note §4 (lines 473-488, cross-checked
+    // against the compiled v12.4 bundle), not recomputed from the widget:
+    // - card margin:            .cardBox{margin:.6em}          (§4 row "Card margin")
+    // - portrait aspect:        .cardPadder-portrait 150%      (§4 row "Portrait aspect")
+    // - hover/focus scale:      scale(1.07)                    (§4 row "Hover/focus scale")
+    // - image/content radius:   .2em                           (§4 row "Image radius")
+    // - footer padding:         .3em .3em .5em .3em            (§4 row "Footer padding")
+    // - text line padding:      .06em 2px                      (§4 row "Text lines")
+    // - portrait base width:    33.33%                         (§4 row "Portrait widths")
+    assert.ok(css.includes("margin:.6em"), "card margin .6em (§4)");
+    assert.ok(css.includes("padding-bottom:150%"), "portrait padder 150% (§4)");
+    assert.ok(css.includes("scale(1.07)"), "hover scale 1.07 (§4)");
+    assert.ok(css.includes("border-radius:.2em"), "image radius .2em (§4)");
+    assert.ok(css.includes("padding:.3em .3em .5em .3em"), "footer padding (§4)");
+    assert.ok(css.includes("padding:.06em 2px"), "card text padding (§4)");
+    assert.ok(css.includes("width:33.33%"), "portrait base width (§4)");
+
+    // Scoping: every rule is anchored under the band marker class so the
+    // subset can never leak into the stock home's own sections.
+    css.split("\n").forEach(function (line) {
+        const trimmed = line.trim();
+        if (trimmed === "") {
+            return;
+        }
+        if (trimmed.startsWith("@media")) {
+            assert.ok(trimmed.includes(".watchwiseRow"), "media rule stays scoped: " + trimmed);
+        } else {
+            assert.ok(trimmed.startsWith(".watchwiseRow"), "rule stays scoped: " + trimmed);
+        }
+    });
+
+    // Admin warning (ticket #19 AC + user story 7): a clear "Watchwise"
+    // prefix so the admin can find the drift in the browser console.
+    assert.ok(widget.fallbackWarning.indexOf("Watchwise") === 0, "warning carries the Watchwise prefix");
+    assert.ok(widget.fallbackWarning.length > 0);
+});
+
 test("stockCardMarkup escapes special characters in text and attribute contexts (§1.8)", () => {
     // Contract §1.8 (lines 305-311): escape-html set is " ' & < >
     // All dynamic text/attribute values must be escaped.
