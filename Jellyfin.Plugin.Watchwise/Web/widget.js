@@ -250,6 +250,30 @@
             ' role="img">';
         html += '</a>';
 
+        // Play overlay button — ticket #20 deliverable 1, §1.6 mobile variant
+        // (cardBuilder.js:828-843). Variant decision: stock home rows pass
+        // overlayPlayButton:true for the movies/tvshows rows
+        // (recentlyAdded.ts:92), and on mobile layouts that emits exactly this
+        // button for Video items; the desktop hover-menu variant is rejected
+        // because it requires playbackManager.canPlay() and UserData fields
+        // the injected scope cannot reach or compute (§5.1, §5.2) and its
+        // opacity-0-until-hover CSS is dead on touch. This button's CSS is
+        // layout-independent (card.scss:458-466), and data-action="play"
+        // resolves identically through the per-container delegation on both
+        // layouts (§2.2): movies play directly, series resolve their next-up
+        // episode natively via PlaybackManager (§2.3, playbackmanager.js:
+        // 1997-2023) — no Watchwise playback code. Placement (§1.6, line 264):
+        // inside cardScalable, after the anchor (cardBuilder.js:988 order).
+        // Candidates are always Movie/Series Video items (never placeholder,
+        // Virtual, or Person), so the stock emission gate (cardBuilder.js:841)
+        // is always satisfied — the button is emitted unconditionally.
+        html += '<button is="paper-icon-button-light"' +
+            ' class="cardOverlayButton cardOverlayButton-br itemAction"' +
+            ' data-action="play"' +
+            ' title="Play">' +
+            '<span class="material-icons cardOverlayButtonIcon play_arrow" aria-hidden="true"></span>' +
+            '</button>';
+
         html += '</div>'; // cardScalable
 
         // Footer text lines (§1.4, lines 170-174)
