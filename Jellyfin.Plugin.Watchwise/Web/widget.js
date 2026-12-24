@@ -418,12 +418,14 @@
                 cardsHtml +
                 "</div>";
         }
-        if (mode === "fallback") {
-            // §5.1: plain div, no custom-element host attribute. The
-            // ww-fallback marker scopes the Watchwise-owned CSS subset that
-            // replaces the missing stock stylesheet (deliverable 3).
-            return '<div class="itemsContainer ww-fallback">' + cardsHtml + "</div>";
-        }
+        // S8: any non-"stock" mode degrades to the fallback container.
+        // decideStockCardPath only returns "stock"/"fallback" today, but
+        // undefined markup must never reach innerHTML, and the fallback is
+        // the safe side: Watchwise-owned styling, no stock dependency.
+        // §5.1: plain div, no custom-element host attribute. The
+        // ww-fallback marker scopes the Watchwise-owned CSS subset that
+        // replaces the missing stock stylesheet (deliverable 3).
+        return '<div class="itemsContainer ww-fallback">' + cardsHtml + "</div>";
     }
 
     // Ticket #19 deliverable 3: the drift path's admin warning (user story 7:
