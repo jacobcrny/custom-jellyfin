@@ -6,7 +6,8 @@ and verifies, over plain HTTP, the isolation guarantees the engine's unit
 tests cannot see (spec #1, "Seam B"):
 
   1. An unauthenticated request to GET /Watchwise/Rows is rejected (401).
-  2. Both accounts authenticate and each gets a well-shaped rows response.
+  2. Both accounts authenticate and each gets a well-shaped envelope — the
+     rows plus the admin's stock-section hide list (ticket #16/#17).
   3. Isolation — every candidate in an account's rows is an item that account
      can actually access (queried per-account via /Items, which applies the
      same library-access filtering the row provider uses). This is the
@@ -131,7 +132,12 @@ def authenticate(server, username, password):
 
 
 def get_rows(server, token):
-    """GET /Watchwise/Rows; return the parsed rows list."""
+    """GET /Watchwise/Rows; return (rows, hidden_headings) from the envelope.
+
+    Ticket #16/#17: the endpoint answers with an envelope — PascalCase keys
+    "Rows" (the requesting user's rows) and "HiddenHeadings" (the admin's
+    stock-section hide list) — not a flat rows list.
+    """
     status, body = _request(f"{server}{ROWS_PATH}", headers={"Authorization": auth_header(token)})
     if status == 404:
         raise SetupError(
@@ -141,9 +147,15 @@ def get_rows(server, token):
         raise CheckFailed(f"{ROWS_PATH} returned 401 for an authenticated request")
     if status != 200:
         raise CheckFailed(f"{ROWS_PATH} returned HTTP {status}: {body}")
-    if not isinstance(body, list):
-        raise CheckFailed(f"{ROWS_PATH} did not return a JSON array")
-    return body
+    if not isinstance(body, dict):
+        raise CheckFailed(f"{ROWS_PATH} did not return a JSON object envelope")
+    rows = _field(body, "Rows")
+    headings = _field(body, "HiddenHeadings")
+    if not isinstance(rows, list):
+        raise CheckFailed(f"{ROWS_PATH} envelope has no Rows list")
+    if not isinstance(headings, list) or not all(isinstance(h, str) for h in headings):
+        raise CheckFailed(f"{ROWS_PATH} envelope has no string-list HiddenHeadings")
+    return rows, headings
 
 
 def get_accessible_ids(server, token, user_id):
@@ -258,16 +270,22 @@ def main():
         print(f"[SETUP] {error}")
         return 2
 
-    # 2. Both accounts get a well-shaped rows response.
+    # 2. Both accounts get a well-shaped envelope (rows + hide list).
     try:
-        rows_a = get_rows(server, token_a)
-        rows_b = get_rows(server, token_b)
+        rows_a, hidden_a = get_rows(server, token_a)
+        rows_b, hidden_b = get_rows(server, token_b)
     except (SetupError, CheckFailed) as error:
         print(f"[SETUP] {error}")
         return 2 if isinstance(error, SetupError) else 1
     validate_shape(rows_a, f"rows for {args.user_a}")
     validate_shape(rows_b, f"rows for {args.user_b}")
     report(True, f"authenticated GET {ROWS_PATH} returns well-shaped rows for both accounts")
+    # The hide list is server-wide admin config (spec #14 story 3), not
+    # per-user: both accounts must receive the same list.
+    report(
+        hidden_a == hidden_b,
+        f"both accounts get the same server-wide hide list {hidden_a!r}",
+    )
 
     # 3. Isolation: candidates are drawn only from each account's accessible set.
     try:
