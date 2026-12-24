@@ -215,6 +215,29 @@
         return html;
     }
 
+    // Ticket #19: feature-detect decision (pure function). The DOM-side
+    // probe (probeStockCardSignals) collects the known stock signals as
+    // data; this predicate decides the render path from that data alone,
+    // so the node:test harness can exercise it without a DOM.
+    // Signals (contract note §5.1 upgrade probe + §4 contract classes):
+    // - itemsContainerUpgraded: createdCallback added the itemsContainer
+    //   class to the is="emby-itemscontainer" probe element
+    //   (emby-itemscontainer.js:270-272)
+    // - cardBox / cardScalable / cardPadderPortrait: the stock card
+    //   contract classes are styled by the stock stylesheet (§4).
+    // Drift policy (ADR-0002 / ticket #19 AC): every signal present →
+    // "stock"; any signal missing → "fallback" (built-in styling +
+    // admin warning), so the home never shows unstyled tiles.
+    function decideStockCardPath(probe) {
+        var signals = ["itemsContainerUpgraded", "cardBox", "cardScalable", "cardPadderPortrait"];
+        for (var i = 0; i < signals.length; i++) {
+            if (probe[signals[i]] !== true) {
+                return "fallback";
+            }
+        }
+        return "stock";
+    }
+
     // A plugin-served image endpoint (the server also serves images without
     // auth on open instances; locked-down instances degrade to the gradient).
     function itemImage(itemId, imageType) {
@@ -630,6 +653,7 @@
             hueFor: hueFor,
             gradientFor: gradientFor,
             stockCardMarkup: stockCardMarkup,
+            decideStockCardPath: decideStockCardPath,
         };
     }
 })();
