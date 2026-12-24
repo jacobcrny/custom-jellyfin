@@ -138,6 +138,34 @@ test("stockCardMarkup emits the skeleton structure for a movie card (contract §
     assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
 });
 
+test("stockCardMarkup emits the stock lazy-image data-src on the content anchor (§1.3, ticket #21)", () => {
+    // Ticket #21 demo finding (AC-c): the stock lazy-image contract is
+    // `lazy` class + data-src URL (cardBuilder.js:873, contract §1.3 lines
+    // 138-143); sections hydrate it post-insert via imageLoader.lazyChildren.
+    // The band rendered blank posters because the anchor carried `lazy` but
+    // no data-src. Pin the emitted URL shape: /Items/{Id}/Images/Primary,
+    // the same endpoint the server demonstrably serves (HTTP 200, no auth
+    // on open instances) and that the hero backdrop path already uses.
+    const candidate = {
+        Id: "1c0c5e3675701b5ed4cb746536ba91e4",
+        Kind: "Movie",
+        Name: "Grandma's Clock",
+        ServerId: "server-abc"
+    };
+    const markup = widget.stockCardMarkup(candidate, 0);
+    assert.match(
+        markup,
+        /class="cardImageContainer coveredImage cardContent itemAction lazy" data-src="\/Items\/1c0c5e3675701b5ed4cb746536ba91e4\/Images\/Primary"/
+    );
+
+    // Series cards share the anchor emission — the endpoint is type-agnostic.
+    const seriesMarkup = widget.stockCardMarkup(
+        { Id: "series-9", Kind: "Series", Name: "Red Planet Station", ServerId: "server-abc" },
+        1
+    );
+    assert.match(seriesMarkup, /data-src="\/Items\/series-9\/Images\/Primary"/);
+});
+
 test("stockCardMarkup emits parent-title line for Series cards (Watchwise extension)", () => {
     // Ticket #18 AC: "Series cards carry the parent title; movie cards do not."
     // Contract §1.4.2 (lines 196-204): stock emits NO parent-title line for Series
