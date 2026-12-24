@@ -468,6 +468,18 @@
     // - cardBox / cardScalable / cardPadderPortrait (§4): the stock card
     //   contract classes are styled by the stock stylesheet; probed by
     //   comparing a scratch element against an unclassed control.
+    // Ticket #19 / OQ-1: the itemsContainer signal is a synchronous registry
+    // check, not a DOM probe. Live verification against the 12.4 instance
+    // showed the contract note §5.1 probe — append a
+    // <div is="emby-itemscontainer"> and read classList synchronously — is
+    // always false on a healthy instance: the shipped webcomponents polyfill
+    // upgrades custom elements only from its MutationObserver callback
+    // (createdCallback runs inside upgradeWithDefinition, one tick later),
+    // so the class lands asynchronously. The polyfill's synchronous registry
+    // read answers the same question — is the stock element definition
+    // present — with no DOM mutation and no tick dependency. (The §4 CSS
+    // probes below still need attached scratch elements; they mutate body,
+    // which is why buildBand validates its payload before probing.)
     function probeStockCardSignals() {
         var signals = {
             itemsContainerUpgraded: false,
@@ -475,17 +487,15 @@
             cardScalable: false,
             cardPadderPortrait: false
         };
+
+        var ce = window.CustomElements;
+        signals.itemsContainerUpgraded = !!(ce &&
+            typeof ce.getRegisteredDefinition === "function" &&
+            ce.getRegisteredDefinition("emby-itemscontainer"));
+
         if (!document.body) {
             return signals;
         }
-
-        var host = document.createElement("div");
-        host.innerHTML = '<div is="emby-itemscontainer"></div>';
-        var upgradeProbe = host.firstChild;
-        document.body.appendChild(host);
-        signals.itemsContainerUpgraded = upgradeProbe.classList.contains("itemsContainer");
-        host.remove();
-
         signals.cardBox = cssClassIsStyled("cardBox", "margin");
         signals.cardScalable = cssClassIsStyled("cardScalable", "position");
         signals.cardPadderPortrait = cssClassIsStyled("cardPadder-portrait", "padding-bottom");
@@ -644,11 +654,14 @@
         var band = document.createElement("div");
         band.className = ROW_CLASS;
 
-        var renderMode = decideStockCardPath(probeStockCardSignals());
-        if (renderMode === "fallback") {
-            console.warn(fallbackWarning);
-        }
-
+        // Split the rows before probing: the probe appends scratch elements
+        // to document.body, and buildBand runs inside the widget's
+        // MutationObserver callback (childList + subtree on body). A throw
+        // after the probe's appends — e.g. a malformed rows payload — lets
+        // the probe's own mutations re-trigger the observer, and every
+        // re-trigger repeats the mutations: an endless callback cascade that
+        // pins the main thread. Validating the payload first keeps the
+        // failure mode to one logged error per mutation burst.
         var forYou = null;
         var otherRows = [];
         rowsData.forEach(function (row) {
@@ -658,6 +671,11 @@
                 otherRows.push(row);
             }
         });
+
+        var renderMode = decideStockCardPath(probeStockCardSignals());
+        if (renderMode === "fallback") {
+            console.warn(fallbackWarning);
+        }
 
         if (forYou && forYou.Candidates && forYou.Candidates.length > 0) {
             band.appendChild(buildHero(forYou.Candidates[0], readCredentials()));
