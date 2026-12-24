@@ -241,6 +241,24 @@
         return "stock";
     }
 
+    // Ticket #19: the row container markup (pure function). Contract note
+    // §3.3 (libraryTiles.ts:21-22): stock horizontal rows wrap their cards in
+    // an emby-itemscontainer; §2.1: the stock usage is
+    // <div is="emby-itemscontainer" class="itemsContainer …"> and the click
+    // delegation listener attaches to that container element itself
+    // (attachedCallback), so Watchwise cards inherit stock delegation and
+    // styling by rendering inside it. The emby-scroller parent of the stock
+    // overflow variant is intentionally omitted: the delegation host and the
+    // card geometry live on the itemsContainer; horizontal scrolling is the
+    // widget band's own CSS.
+    function rowContainerMarkup(mode, cardsHtml) {
+        if (mode === "stock") {
+            return '<div is="emby-itemscontainer" class="itemsContainer scrollSlider focuscontainer-x">' +
+                cardsHtml +
+                "</div>";
+        }
+    }
+
     // A plugin-served image endpoint (the server also serves images without
     // auth on open instances; locked-down instances degrade to the gradient).
     function itemImage(itemId, imageType) {
@@ -657,6 +675,7 @@
             gradientFor: gradientFor,
             stockCardMarkup: stockCardMarkup,
             decideStockCardPath: decideStockCardPath,
+            rowContainerMarkup: rowContainerMarkup,
         };
     }
 })();
