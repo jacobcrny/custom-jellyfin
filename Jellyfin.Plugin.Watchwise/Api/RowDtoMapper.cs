@@ -38,5 +38,7 @@ public static class RowDtoMapper
             candidate.Name,
             [.. candidate.Genres],
             candidate.Persons is { } persons ? [.. persons] : null,
-            candidate.CommunityRating);
+            candidate.CommunityRating,
+            candidate.Year,
+            candidate.SortName);
 }

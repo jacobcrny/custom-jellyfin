@@ -27,10 +27,23 @@ public enum ItemKind
 /// <param name="Genres">Genres attached to the item, matched case-insensitively when scoring.</param>
 /// <param name="Persons">Cast and crew person names credited to the item, used for shared-cast scoring; null or empty when unknown.</param>
 /// <param name="CommunityRating">Community rating, if any; null when unrated.</param>
+/// <param name="Year">Production year of the item, if any; null when unknown. Presentation-only (the engine does not score on it).</param>
+/// <param name="SortName">The item's sort name, if any; null when unknown. Presentation-only — the widget derives the card's data-prefix from SortName || Name (contract §1.1).</param>
+/// <remarks>
+/// Deliberately carries no parent title (v0.2.0 review SPEC-F1, recorded
+/// deferral): candidates are movies and series only — episodes never map
+/// (ADR-0001) — and a Series item has no parent in Jellyfin, so there is no
+/// source data for the widget's Series parent-title line. Spec #14 story
+/// 13's "parent title for series" therefore has no candidate-model
+/// semantics; the widget's ParentTitle branch stays for a future candidate
+/// source that genuinely has one.
+/// </remarks>
 public sealed record CandidateSnapshot(
     Guid Id,
     ItemKind Kind,
     string Name,
     IReadOnlyCollection<string> Genres,
     IReadOnlyCollection<string>? Persons = null,
-    float? CommunityRating = null);
+    float? CommunityRating = null,
+    int? Year = null,
+    string? SortName = null);

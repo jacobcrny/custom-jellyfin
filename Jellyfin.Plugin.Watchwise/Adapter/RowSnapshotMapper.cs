@@ -52,7 +52,9 @@ public static class RowSnapshotMapper
             item.Name,
             item.Genres ?? [],
             persons,
-            item.CommunityRating);
+            item.CommunityRating,
+            item.ProductionYear,
+            item.SortName);
     }
 
     /// <summary>

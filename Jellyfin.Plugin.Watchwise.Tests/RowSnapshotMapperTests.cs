@@ -20,11 +20,16 @@ public class RowSnapshotMapperTests
     private static T Synthetic<T>() where T : BaseItem =>
         (T)Activator.CreateInstance(typeof(T), nonPublic: true)!;
 
+    // The helpers set SortName explicitly, the way the server's metadata
+    // import does: real items carry the persisted sort name, so the stock
+    // lazy getter never computes one (it would need the server
+    // configuration, which synthetic items do not carry).
     private static Movie Movie(string name, params string[] genres)
     {
         var item = Synthetic<Movie>();
         item.Id = Guid.NewGuid();
         item.Name = name;
+        item.SortName = name;
         item.Genres = genres;
         return item;
     }
@@ -34,6 +39,7 @@ public class RowSnapshotMapperTests
         var item = Synthetic<Series>();
         item.Id = Guid.NewGuid();
         item.Name = name;
+        item.SortName = name;
         item.Genres = genres;
         return item;
     }
@@ -82,6 +88,10 @@ public class RowSnapshotMapperTests
         // Spec #14 story 13: cards show "title and year". The year rides
         // ProductionYear; SortName feeds the widget's data-prefix derivation
         // (contract §1.1/§5.2: prefix = first 3 chars of SortName || Name).
+        // The synthetic item gets its sort name explicitly, the way the
+        // server's metadata import does for real items (BaseItem's lazy
+        // SortName getter computes from Name via the server configuration,
+        // which synthetic items do not carry).
         var item = Movie("Arrival", "Sci-Fi");
         item.ProductionYear = 2016;
         item.SortName = "Arrival";
@@ -108,17 +118,23 @@ public class RowSnapshotMapperTests
     }
 
     [Fact]
-    public void Missing_production_year_and_sort_name_map_to_nulls()
+    public void Item_without_a_production_year_maps_to_null_year()
     {
-        // Both fields are nullable on BaseItem; the DTO omits nulls on the
-        // wire (RowDtoMapperTests), so the widget sees no year/prefix source.
-        var item = Movie("No Metadata");
+        // ProductionYear is a plain nullable property: an item with no
+        // year maps to a null Year, and the DTO omits it on the wire
+        // (RowDtoMapperTests). SortName is deliberately not asserted null
+        // here: the stock getter computes it from Name lazily, which needs
+        // the server configuration a synthetic item does not carry, and a
+        // production item always carries a persisted sort name — so a null
+        // SortName on the wire is only reachable for a nameless item, whose
+        // omission the DTO contract test already pins. The widget's prefix
+        // falls back to Name when SortName is absent (A2 tests).
+        var item = Movie("No Year", "Sci-Fi");
 
         var candidate = RowSnapshotMapper.ToCandidate(item, null);
 
         Assert.NotNull(candidate);
         Assert.Null(candidate!.Year);
-        Assert.Null(candidate.SortName);
     }
 
     [Fact]
@@ -136,6 +152,7 @@ public class RowSnapshotMapperTests
         var item = Synthetic<Movie>();
         item.Id = Guid.NewGuid();
         item.Name = "No Genres";
+        item.SortName = "No Genres";
         item.Genres = null!;
 
         var candidate = RowSnapshotMapper.ToCandidate(item, null);

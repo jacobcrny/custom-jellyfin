@@ -20,13 +20,17 @@ public sealed record RowDto(string Heading, IReadOnlyList<CandidateDto> Candidat
 /// <param name="Genres">Genres attached to the item.</param>
 /// <param name="Persons">Credited person names, or null when unknown.</param>
 /// <param name="CommunityRating">Community rating, or null when unrated.</param>
+/// <param name="Year">Production year, or null when unknown (spec #14 story 13: cards carry the year).</param>
+/// <param name="SortName">Sort name, or null when unknown (the widget derives the card's data-prefix from SortName || Name, contract §1.1).</param>
 public sealed record CandidateDto(
     Guid Id,
     string Kind,
     string Name,
     IReadOnlyList<string> Genres,
     IReadOnlyList<string>? Persons,
-    float? CommunityRating);
+    float? CommunityRating,
+    int? Year = null,
+    string? SortName = null);
 
 /// <summary>
 /// The envelope <c>GET /Watchwise/Rows</c> answers with (spec #14, ticket
