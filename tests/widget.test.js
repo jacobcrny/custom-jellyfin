@@ -81,7 +81,8 @@ test("stockCardMarkup emits parent-title line for Series cards (Watchwise extens
     assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
 
     // Parent-title line second (§1.4: subsequent lines get cardText-secondary)
-    assert.match(markup, /<div class='cardText cardTextCentered cardText-secondary'><bdi>Innie's Journey<\/bdi><\/div>/);
+    // Note: apostrophe is escaped to &#39; per §1.8 escape-html set
+    assert.match(markup, /<div class='cardText cardTextCentered cardText-secondary'><bdi>Innie&#39;s Journey<\/bdi><\/div>/);
 
     // Movie cards should NOT have parent-title line
     const movieCandidate = {

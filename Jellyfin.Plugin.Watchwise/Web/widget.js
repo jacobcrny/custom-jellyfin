@@ -190,6 +190,15 @@
         // Footer text lines (§1.4, lines 170-174)
         html += '<div class="cardFooter cardFooter-transparent">';
         html += "<div class='cardText cardTextCentered cardText-first'><bdi>" + escapedName + "</bdi></div>";
+
+        // Watchwise extension (§1.4.2, lines 196-204): Series cards emit parent-title line.
+        // Stock emits NO parent-title line for Series items (only Episode/Season cards
+        // have SeriesName). This is an intentional Watchwise addition using the
+        // cardText-secondary pattern per ticket #18 AC.
+        if (kind === "Series" && candidate.ParentTitle) {
+            html += "<div class='cardText cardTextCentered cardText-secondary'><bdi>" + escapeHtml(candidate.ParentTitle) + "</bdi></div>";
+        }
+
         html += '</div>'; // cardFooter
 
         html += '</div>'; // cardBox
