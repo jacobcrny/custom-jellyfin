@@ -1,0 +1,133 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build plugin
+        run: dotnet publish Jellyfin.Plugin.Watchwise/Jellyfin.Plugin.Watchwise.csproj --configuration Release --output artifacts/publish
+      - name: Derive target ABI
+        id: abi
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The file-based app runs with its own directory as the working
+          # directory, so the restore state must be passed as an absolute path.
+          # tail guards against build chatter on stdout; the check below
+          # validates that what remains is really the version.
+          ABI=$(dotnet run .github/scripts/derive_target_abi.cs -- "$GITHUB_WORKSPACE/Jellyfin.Plugin.Watchwise/obj/project.assets.json" Jellyfin.Controller | tail -n 1)
+          if [[ ! "$ABI" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Derived target ABI '$ABI' is not a four-part version" >&2
+            exit 1
+          fi
+          echo "target_abi=${ABI}" >> "$GITHUB_OUTPUT"
+      - name: Package plugin
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          # The dll carries everything: Web/widget.js and
+          # Configuration/configPage.html are EmbeddedResources served from
+          # the assembly via WidgetController, so the zip ships the dll alone
+          # (same layout as v3's released package).
+          ZIP="watchwise_${VERSION}.zip"
+          mkdir -p artifacts/package
+          cp artifacts/publish/Jellyfin.Plugin.Watchwise.dll artifacts/package/
+          (cd artifacts/package && zip -r "../${ZIP}" .)
+          CHECKSUM=$(md5sum "artifacts/${ZIP}" | awk '{print $1}')
+          TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "zip=${ZIP}" >> "$GITHUB_OUTPUT"
+          echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
+          echo "timestamp=${TIMESTAMP}" >> "$GITHUB_OUTPUT"
+      - name: Update release metadata
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          version = os.environ['VERSION']
+          checksum = os.environ['CHECKSUM']
+          timestamp = os.environ['TIMESTAMP']
+          zip_name = os.environ['ZIP']
+          target_abi = os.environ['TARGET_ABI']
+          repo = os.environ['GITHUB_REPOSITORY']
+          manifest = [{
+              "guid": "e81f7a1e-24ab-44b5-9d77-3e99a087fd07",
+              "name": "Watchwise",
+              "description": "Personalized per-user home rows: a For You row ranked by your Taste profile, plus Because You Watched rows anchored to recent viewing.",
+              "overview": "Personalized home rows for Jellyfin",
+              "owner": "jacobcrny",
+              "category": "General",
+              "versions": [{
+                  "version": version + ".0" if version.count('.') == 2 else version,
+                  "changelog": "Release " + version,
+                  "targetAbi": target_abi,
+                  "sourceUrl": f"https://github.com/{repo}/releases/download/v{version}/{zip_name}",
+                  "checksum": checksum,
+                  "timestamp": timestamp
+              }]
+          }]
+          with open('manifest.json', 'w', encoding='utf-8') as f:
+              json.dump(manifest, f, indent=2)
+              f.write('\n')
+          # build.yaml carries the same target ABI; keep it derived from the
+          # assembly too so the two metadata files cannot drift apart.
+          build_path = pathlib.Path('build.yaml')
+          build = build_path.read_text(encoding='utf-8')
+          build, count = re.subn(r'(?m)^targetAbi:\s*"[^"]*"\s*$', f'targetAbi: "{target_abi}"', build)
+          if count != 1:
+              raise SystemExit(f'expected exactly one targetAbi line in build.yaml, found {count}')
+          build_path.write_text(build, encoding='utf-8')
+          PY
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+          ZIP: ${{ steps.package.outputs.zip }}
+          CHECKSUM: ${{ steps.package.outputs.checksum }}
+          TIMESTAMP: ${{ steps.package.outputs.timestamp }}
+          TARGET_ABI: ${{ steps.abi.outputs.target_abi }}
+      - name: Commit release metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          # Carry the updated metadata files across the branch switch. The
+          # update step wrote them into the tag's tree, and the default
+          # branch's copies can differ materially (build.yaml still carries
+          # the previous ABI), so git refuses to check the default branch out
+          # over the local changes. The derived TARGET_ABI also comes from the
+          # tag's restore state and cannot be re-derived on a stale tree.
+          # Save the two files aside, clean the tree, switch, then restore
+          # them onto the default branch so the commit carries the derived
+          # values. This repo's default branch is master; main is kept as a
+          # fallback so the workflow survives a default-branch rename.
+          mkdir -p "$RUNNER_TEMP/release-metadata"
+          cp manifest.json build.yaml "$RUNNER_TEMP/release-metadata/"
+          git checkout -- manifest.json build.yaml
+          git fetch origin main || git fetch origin master
+          git checkout main || git checkout master
+          cp "$RUNNER_TEMP/release-metadata"/manifest.json "$RUNNER_TEMP/release-metadata"/build.yaml .
+          git add manifest.json build.yaml
+          git commit -m "Update plugin manifest for ${{ github.ref_name }}" || exit 0
+          git push
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: artifacts/${{ steps.package.outputs.zip }}
+          generate_release_notes: true
