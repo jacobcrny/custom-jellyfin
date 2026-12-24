@@ -49,6 +49,7 @@ CLIENT_HEADER = (
 
 ADMIN_USER = "admin"
 ADMIN_PASSWORD = os.environ.get("JELLYFIN_ADMIN_PASSWORD", "validation-admin-pw")
+SERVER_NAME = os.environ.get("JELLYFIN_SERVER_NAME", "Watchwise Validation")
 TEST_USERS = {
     "alice": os.environ.get("JELLYFIN_ALICE_PASSWORD", "alice-pass"),
     "bob": os.environ.get("JELLYFIN_BOB_PASSWORD", "bob-pass"),
@@ -131,7 +132,7 @@ class Api:
                 status, raw = resp.status, resp.read()
         except urllib.error.HTTPError as exc:
             status, raw = exc.code, exc.read()
-        except urllib.error.URLError as exc:
+        except OSError as exc:  # URLError, connection resets, timeouts
             raise ApiError(0, method, path, str(exc)) from exc
         if status not in expect:
             raise ApiError(status, method, path, raw)
@@ -164,8 +165,28 @@ def ensure_wizard(api: Api) -> None:
         print("[wizard] already completed")
         return
     print("[wizard] running startup wizard")
-    api.request("POST", "/Startup/Configuration",
-                body={"MetadataCountryCode": "US", "MetadataLanguage": "en"})
+    # /System/Info/Public answers a few seconds before the wizard endpoints
+    # are live (observed on 12.4); wait for the configuration endpoint.
+    for _ in range(30):
+        try:
+            config = api.request("GET", "/Startup/Configuration")
+            break
+        except ApiError:
+            time.sleep(2)
+    else:
+        raise SystemExit("error: startup wizard endpoints did not come up")
+    # Jellyfin 12.x wizard, mirroring the web UI's requests exactly
+    # (start.*.chunk.js / user.*.chunk.js):
+    #  - Configuration: GET the server defaults, edit a couple of fields,
+    #    POST the whole object back — the pre-12.x partial
+    #    {MetadataCountryCode, MetadataLanguage} body is not what the 12.x
+    #    state machine expects.
+    #  - User: GET /Startup/User before posting — the web UI's prefill GET
+    #    initialises the user step; posting without it answers 404 (and the
+    #    404 persists post-startup, so it is the GET, not timing).
+    config["ServerName"] = SERVER_NAME
+    api.request("POST", "/Startup/Configuration", body=config)
+    api.request("GET", "/Startup/User")
     api.request("POST", "/Startup/User",
                 body={"Name": ADMIN_USER, "Password": ADMIN_PASSWORD})
     api.request("POST", "/Startup/RemoteAccess", body={"EnableRemoteAccess": False})
