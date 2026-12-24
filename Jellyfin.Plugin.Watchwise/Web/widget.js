@@ -145,6 +145,9 @@
     // throw as a load failure (no band, no hiding).
     function parseRowsEnvelope(text) {
         var data = JSON.parse(text);
+        if (!data || typeof data !== "object" || !Array.isArray(data.Rows) || !Array.isArray(data.HiddenHeadings)) {
+            throw new Error("Rows endpoint did not return the rows envelope");
+        }
         return { rows: data.Rows, hiddenHeadings: data.HiddenHeadings };
     }
 
