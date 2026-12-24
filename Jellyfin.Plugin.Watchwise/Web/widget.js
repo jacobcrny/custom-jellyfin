@@ -246,7 +246,9 @@
     // serverId fallback below). Emits the skeleton from
     // /tmp/opencode/watchwise-v020-card-contract.md §1.1 (lines 56-84) for
     // desktop web. The candidate carries Id, Kind ("Movie"|"Series"), Name,
-    // and ServerId; Year/ParentTitle/Image are planned additions (§5.3).
+    // and ServerId; the wire also carries Year and SortName (SPEC-F1
+    // pipeline: CandidateDto via RowDtoMapper, nulls omitted). ParentTitle/
+    // Image remain planned additions (§5.3).
     // Ticket #21 demo finding (AC-d): the envelope does not actually carry
     // ServerId — fall back to the signed-in server's id (activeServerId) so
     // data-serverid and the route href are never empty: an empty serverid
@@ -256,7 +258,10 @@
         var itemId = candidate.Id || "";
         var kind = candidate.Kind || "Movie";
         var name = candidate.Name || "";
-        var prefix = (name.substring(0, 3)).toUpperCase();
+        // Contract §1.1 (cardBuilder.js:942-948, 988): the prefix is the
+        // first 3 chars of SortName || Name, uppercased — SortName when the
+        // wire carries it, Name otherwise.
+        var prefix = ((candidate.SortName || name).substring(0, 3)).toUpperCase();
         var routeUrl = "#/details?id=" + escapeHtml(itemId) + "&amp;serverId=" + escapeHtml(serverId);
         var escapedName = escapeHtml(name);
         var escapedPrefix = escapeHtml(prefix);
