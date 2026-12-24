@@ -28,12 +28,14 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddSingleton<RowCache>();
 
-        // JellyfinRowDataProvider reads the plugin configuration on every
-        // row build (PlaybackRefreshHook builds the same factory inline);
-        // register it so DI can activate the provider without a restart.
-        serviceCollection.AddSingleton<Func<PluginConfiguration>>(
-            static serviceProvider => static () =>
-                Plugin.Instance?.Configuration ?? new PluginConfiguration());
+        // One configuration accessor shared by every consumer below: reads
+        // the live Plugin.Instance configuration, falling back to defaults
+        // until the plugin instance exists. Registered so DI can activate
+        // consumers (e.g. JellyfinRowDataProvider) without a restart.
+        Func<PluginConfiguration> currentConfiguration =
+            static () => Plugin.Instance?.Configuration ?? new PluginConfiguration();
+
+        serviceCollection.AddSingleton(currentConfiguration);
 
         serviceCollection.AddSingleton<IRowDataProvider, JellyfinRowDataProvider>();
         serviceCollection.AddSingleton<RowService>();
@@ -55,7 +57,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             new PlaybackRefreshHook(
                 serviceProvider.GetRequiredService<IUserDataManager>(),
                 serviceProvider.GetRequiredService<RowService>(),
-                static () => Plugin.Instance?.Configuration ?? new PluginConfiguration()));
+                currentConfiguration));
 
         // The injection fallback chain (issue #9): probe the community plugins,
         // pick the delivery path, register the widget, and manage the direct
@@ -72,11 +74,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         // on every plugin configuration save. IServerConfigurationManager is
         // registered by the server; the service subscribes to
         // Plugin.ConfigurationSaved itself when it starts. The configuration
-        // accessor mirrors the one above, so the toggle is read live.
+        // accessor is the shared one above, so the toggle is read live.
         serviceCollection.AddSingleton<IHostedService>(serviceProvider =>
             new BrandingSyncService(
                 serviceProvider.GetRequiredService<IServerConfigurationManager>(),
-                static () => Plugin.Instance?.Configuration ?? new PluginConfiguration(),
+                currentConfiguration,
                 serviceProvider.GetRequiredService<ILogger<BrandingSyncService>>()));
     }
 }
