@@ -10,7 +10,7 @@ namespace Jellyfin.Plugin.Watchwise.Web;
 /// needs no community-plugin dependency and no writes into jellyfin-web's
 /// served files. The direct index.html patch
 /// (scripts/injection/apply_patch.py) loads it with a script tag; see
-/// injection-helpers.md for why embedded-resource delivery is the most
+/// docs/research/injection-helpers.md for why embedded-resource delivery is the most
 /// self-contained option. Also serves the hide-stock-rows Branding-CSS
 /// snippet (<see cref="BrandingCssBlock.Block"/>) for admins who want to
 /// paste it into the server branding CSS by hand (issue #11).

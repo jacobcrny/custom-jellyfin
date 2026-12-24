@@ -42,7 +42,7 @@
  * with both row toggles off never sees a blank home screen.
  *
  * DOM facts this relies on, verified against the jellyfin-web 12.4 bundles
- * in the validation container (see research notes modern-layout-dom.md):
+ * in the validation container (see docs/research/modern-layout-dom.md):
  * - The Modern layout is a hybrid: the React shell (#reactRoot -> #indexPage)
  *   renders #homeTab > .sections (home-tsx chunk) and delegates to the legacy
  *   hometab controller, which calls homeSections.loadSections.

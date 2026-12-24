@@ -5,9 +5,9 @@ Ticket #4 (tracer bullet) / issue #4: the Watchwise widget JavaScript is
 delivered by the plugin itself (embedded resource, served at
 /Watchwise/widget.js) and loaded by patching jellyfin-web's index.html
 inside the container — the most self-contained injection path, with no
-community-plugin dependency (see /tmp/opencode/watchwise-research/
-injection-helpers.md: JSI and File Transformation are fallback-chain
-options for later tickets; this direct patch is ticket #9's floor).
+community-plugin dependency (see docs/research/injection-helpers.md: JSI
+and File Transformation are fallback-chain options for later tickets;
+this direct patch is ticket #9's floor).
 
 Since issue #9 the plugin also manages this patch itself at startup: when
 the delivery chain lands on the direct-patch floor it inserts the canonical
@@ -53,7 +53,7 @@ WIDGET_SCRIPT_TAG = '<script src="/Watchwise/widget.js"></script>'
 CLOSE_BODY = "</body>"
 
 # Jellyfin client header required by the authentication endpoints; the same
-# pattern scripts/validation-instance/README.md and /tmp/opencode/jf.sh use.
+# pattern scripts/validation-instance/README.md uses.
 CLIENT_HEADER = (
     'MediaBrowser Client="watchwise-apply-patch", Device="watchwise-apply-patch", '
     'DeviceId="watchwise-apply-patch", Version="1.0.0"'
