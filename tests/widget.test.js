@@ -57,3 +57,14 @@ test("parseRowsEnvelope reads the rows and the hide list from the Rows envelope"
     assert.deepStrictEqual(cold.rows, []);
     assert.deepStrictEqual(cold.hiddenHeadings, ["My Media"]);
 });
+
+test("parseRowsEnvelope rejects a response that is not the envelope", () => {
+    // The widget ships in lockstep with the plugin (spec #14: no compatibility
+    // shim), so anything that is not the envelope is a load failure, not a
+    // payload to half-render: the parse must throw so the fetch path can
+    // treat it as one.
+    assert.throws(() => widget.parseRowsEnvelope("not json"), SyntaxError);
+    assert.throws(() => widget.parseRowsEnvelope("{}"));
+    assert.throws(() => widget.parseRowsEnvelope(JSON.stringify({ Rows: "nope", HiddenHeadings: ["My Media"] })));
+    assert.throws(() => widget.parseRowsEnvelope(JSON.stringify({ Rows: [], HiddenHeadings: "My Media" })));
+});
