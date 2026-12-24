@@ -192,6 +192,82 @@
         return false;
     }
 
+    // Escape HTML special characters per jellyfin-web's escape-html set (§1.8):
+    // " ' & < >
+    function escapeHtml(text) {
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    // Ticket #18: stock portrait-card markup builder (pure function).
+    // Emits the skeleton from /tmp/opencode/watchwise-v020-card-contract.md §1.1
+    // (lines 56-84) for desktop web. The candidate carries Id, Kind ("Movie"|"Series"),
+    // Name, and ServerId; Year/ParentTitle/Image are planned additions (§5.3).
+    function stockCardMarkup(candidate, index) {
+        var serverId = candidate.ServerId || "";
+        var itemId = candidate.Id || "";
+        var kind = candidate.Kind || "Movie";
+        var name = candidate.Name || "";
+        var prefix = (name.substring(0, 3)).toUpperCase();
+        var routeUrl = "#/details?id=" + escapeHtml(itemId) + "&amp;serverId=" + escapeHtml(serverId);
+        var escapedName = escapeHtml(name);
+        var escapedPrefix = escapeHtml(prefix);
+
+        var html = '<div data-index="' + index + '"' +
+            ' data-isfolder="false"' +
+            ' data-serverid="' + escapeHtml(serverId) + '"' +
+            ' data-id="' + escapeHtml(itemId) + '"' +
+            ' data-type="' + escapeHtml(kind) + '"' +
+            ' data-mediatype="Video"' +
+            ' data-prefix="' + escapedPrefix + '"' +
+            ' class="card portraitCard card-hoverable card-withuserdata">';
+
+        html += '<div class="cardBox cardBox-bottompadded">';
+        html += '<div class="cardScalable">';
+        html += '<div class="cardPadder cardPadder-portrait"></div>';
+
+        // Content anchor (§1.3, lines 136-141)
+        html += '<a href="' + routeUrl + '"' +
+            ' data-action="link"' +
+            ' class="cardImageContainer coveredImage cardContent itemAction lazy"' +
+            ' aria-label="' + escapedName + '"' +
+            ' role="img">';
+        html += '</a>';
+
+        html += '</div>'; // cardScalable
+
+        // Footer text lines (§1.4, lines 170-174)
+        html += '<div class="cardFooter cardFooter-transparent">';
+        html += "<div class='cardText cardTextCentered cardText-first'><bdi>" + escapedName + "</bdi></div>";
+
+        // Watchwise extension (§1.4.2, lines 196-204): Series cards emit parent-title line.
+        // Stock emits NO parent-title line for Series items (only Episode/Season cards
+        // have SeriesName). This is an intentional Watchwise addition using the
+        // cardText-secondary pattern per ticket #18 AC.
+        if (kind === "Series" && candidate.ParentTitle) {
+            html += "<div class='cardText cardTextCentered cardText-secondary'><bdi>" + escapeHtml(candidate.ParentTitle) + "</bdi></div>";
+        }
+
+        // Year line (§1.4.3, lines 205-210): emit year when present.
+        // Contract §5.3 (line 550): Year maps to ProductionYear.
+        // Note: Complex cases (Status==='Continuing' → "{0} - Present", EndDate → "start - end")
+        // require additional fields not yet in CandidateDto; this emits the simple case.
+        if (candidate.Year) {
+            html += "<div class='cardText cardTextCentered cardText-secondary'><bdi>" + escapeHtml(candidate.Year) + "</bdi></div>";
+        }
+
+        html += '</div>'; // cardFooter
+
+        html += '</div>'; // cardBox
+        html += '</div>'; // outer div
+
+        return html;
+    }
+
     // A plugin-served image endpoint (the server also serves images without
     // auth on open instances; locked-down instances degrade to the gradient).
     function itemImage(itemId, imageType) {
@@ -673,6 +749,7 @@
             gradientFor: gradientFor,
             parseRowsEnvelope: parseRowsEnvelope,
             headingMatches: headingMatches,
+            stockCardMarkup: stockCardMarkup,
         };
     }
 })();
