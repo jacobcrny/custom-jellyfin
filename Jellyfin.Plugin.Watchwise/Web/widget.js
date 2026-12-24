@@ -151,6 +151,26 @@
         return { rows: data.Rows, hiddenHeadings: data.HiddenHeadings };
     }
 
+    // Normalises a heading for comparison (ticket #17): case-insensitive.
+    function normalizeHeading(text) {
+        return String(text == null ? "" : text).toLowerCase();
+    }
+
+    // Pure heading-match logic (ticket #17 / ADR-0002): a stock section is
+    // hidden when its rendered heading matches an entry on the admin's hide
+    // list. Heading text is the only stable section identity — slots are
+    // generic and user-reorderable — so matching is exact (never substring
+    // or slot-position based), normalised case-insensitively.
+    function headingMatches(hiddenHeadings, headingText) {
+        var normalized = normalizeHeading(headingText);
+        for (var i = 0; i < hiddenHeadings.length; i++) {
+            if (normalizeHeading(hiddenHeadings[i]) === normalized) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // A plugin-served image endpoint (the server also serves images without
     // auth on open instances; locked-down instances degrade to the gradient).
     function itemImage(itemId, imageType) {
@@ -566,6 +586,7 @@
             hueFor: hueFor,
             gradientFor: gradientFor,
             parseRowsEnvelope: parseRowsEnvelope,
+            headingMatches: headingMatches,
         };
     }
 })();
