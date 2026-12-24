@@ -12,16 +12,8 @@
         "changelog": "Release 0.2.0",
         "targetAbi": "12.4.0.0",
         "sourceUrl": "https://github.com/jacobcrny/custom-jellyfin/releases/download/v0.2.0/watchwise_0.2.0.zip",
-        "checksum": "6339c56ec43351aa70ba8e8ddd202a0c",
-        "timestamp": "2026-12-24T02:16:53Z"
-      },
-      {
-        "version": "0.1.0.0",
-        "changelog": "Release 0.1.0",
-        "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/jacobcrny/custom-jellyfin/releases/download/v0.1.0/watchwise_0.1.0.zip",
-        "checksum": "32d2f237d12ece29866523b2e0c24ec0",
-        "timestamp": "2026-12-24T00:26:57Z"
+        "checksum": "f0d12c814332c107a59a617d3d92f024",
+        "timestamp": "2026-12-24T02:43:34Z"
       }
     ]
   }
