@@ -215,6 +215,99 @@ test("stockCardMarkup emits year line for Movie and Series cards (§1.4.3)", () 
     assert.ok(!noYearMarkup.match(/cardText-secondary.*\d{4}/), "Should not emit year line when Year is missing");
 });
 
+// ---- Ticket #20: native click + play delegation (Seam A2) ----
+
+test("stockCardMarkup emits the play overlay button inside cardScalable, after the anchor (§1.6)", () => {
+    // Overlay variant decision (ticket #20 deliverable 1): the mobile-style
+    // play button. Source: contract note §1.6 (cardBuilder.js:828-843) —
+    // class base "cardOverlayButton cardOverlayButton-br itemAction",
+    // data-action="play", title "Play", icon span
+    // "material-icons cardOverlayButtonIcon play_arrow" aria-hidden="true";
+    // recentlyAdded.ts:92 passes overlayPlayButton:true for the movies/tvshows
+    // home rows, so stock home rows emit exactly this button for Video items.
+    // Placement (§1.6, line 264): inside cardScalable, after the anchor
+    // (cardBuilder.js:988 order: content anchor, then overlayButtons).
+    const candidate = {
+        Id: "movie-123",
+        Kind: "Movie",
+        Name: "Severance",
+        ServerId: "server-abc"
+    };
+
+    const markup = widget.stockCardMarkup(candidate, 0);
+
+    // The button, attribute-for-attribute per §1.6 (cardBuilder.js:842).
+    assert.ok(
+        markup.includes(
+            '<button is="paper-icon-button-light" class="cardOverlayButton cardOverlayButton-br itemAction" data-action="play" title="Play"><span class="material-icons cardOverlayButtonIcon play_arrow" aria-hidden="true"></span></button>'
+        ),
+        "play overlay button must match the §1.6 mobile variant exactly"
+    );
+
+    // Placement: after the content anchor's close, inside cardScalable —
+    // the anchor opens before the button, the button closes before the
+    // cardScalable close (which precedes the cardFooter).
+    const anchorClose = markup.indexOf("</a>");
+    const buttonStart = markup.indexOf('<button is="paper-icon-button-light"');
+    const buttonEnd = markup.indexOf("</span></button>");
+    const scalableClose = markup.indexOf("</div>", markup.indexOf('class="cardFooter'));
+    assert.ok(anchorClose !== -1 && buttonStart > anchorClose, "play button sits after the content anchor");
+    assert.ok(buttonEnd < scalableClose, "play button sits inside cardScalable (before the footer)");
+});
+
+test("stockCardMarkup emits the full delegation attribute set per media type (§2.2, §5.2)", () => {
+    // Ticket #20 deliverable 2: every attribute the note's executeAction
+    // path reads must be present on Watchwise cards, for Movie and Series.
+    // Identity contract (§2.3 table, shortcuts.js:187-205): data-id,
+    // data-serverid, data-type, data-isfolder — the delegation compares
+    // data-isfolder === 'true' (shortcuts.js:199), so the string "false"
+    // is the contract, not a boolean. Clickables (§5.2): the content anchor
+    // carries class itemAction + data-action="link" + the route href
+    // (§1.3), and the play overlay button carries class itemAction +
+    // data-action="play". Expected literals from the contract note.
+    const movie = { Id: "movie-1", Kind: "Movie", Name: "Arrival", ServerId: "server-abc" };
+    const series = { Id: "series-2", Kind: "Series", Name: "Severance", ServerId: "server-abc" };
+
+    for (const candidate of [movie, series]) {
+        const markup = widget.stockCardMarkup(candidate, 0);
+
+        // Card-root identity attributes (§1.2 / §5.2 minimum set).
+        assert.match(markup, new RegExp('data-id="' + candidate.Id + '"'));
+        assert.match(markup, /data-serverid="server-abc"/);
+        assert.match(markup, new RegExp('data-type="' + candidate.Kind + '"'));
+        assert.match(markup, /data-isfolder="false"/, "data-isfolder is the string contract (delegation compares === 'true')");
+        assert.match(markup, /data-mediatype="Video"/);
+        assert.match(markup, /data-prefix="[A-Z]{3}"/);
+
+        // Clickable 1: the content anchor (§1.3) — itemAction + link + route href.
+        assert.ok(
+            markup.includes('data-action="link"'),
+            "content anchor carries data-action=link"
+        );
+        assert.ok(
+            markup.includes('class="cardImageContainer coveredImage cardContent itemAction lazy"'),
+            "content anchor carries the itemAction class"
+        );
+        assert.ok(
+            markup.includes('href="#/details?id=' + candidate.Id + '&amp;serverId=server-abc"'),
+            "content anchor href is the §1.3 route URL"
+        );
+
+        // Clickable 2: the play overlay button (§1.6) — itemAction + play.
+        assert.ok(
+            markup.includes('class="cardOverlayButton cardOverlayButton-br itemAction" data-action="play"'),
+            "play button carries itemAction + data-action=play"
+        );
+    }
+
+    // Movie vs Series distinction: the kind drives the native play switch
+    // (§2.3: data-type routes Movie play and Series next-up resolution),
+    // and only Series carries the parent-title line (§1.4.2 Watchwise extension).
+    assert.ok(widget.stockCardMarkup(movie, 0).includes('data-type="Movie"'));
+    assert.ok(widget.stockCardMarkup(series, 0).includes('data-type="Series"'));
+    assert.ok(!widget.stockCardMarkup(movie, 0).includes("cardText-secondary"));
+});
+
 // ---- Ticket #19: feature-detect + stock-row rendering (Seam A2) ----
 
 test("decideStockCardPath picks the stock path when every known stock signal is present", () => {
