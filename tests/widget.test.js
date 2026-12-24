@@ -61,3 +61,35 @@ test("stockCardMarkup emits the skeleton structure for a movie card (contract §
     assert.match(markup, /<div class="cardFooter cardFooter-transparent">/);
     assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
 });
+
+test("stockCardMarkup emits parent-title line for Series cards (Watchwise extension)", () => {
+    // Ticket #18 AC: "Series cards carry the parent title; movie cards do not."
+    // Contract §1.4.2 (lines 196-204): stock emits NO parent-title line for Series
+    // items (only Episode/Season cards have SeriesName). Watchwise must emit this
+    // as an intentional extension using the cardText-secondary pattern.
+    const candidate = {
+        Id: "series-456",
+        Kind: "Series",
+        Name: "Severance",
+        ParentTitle: "Innie's Journey",  // Watchwise extension field
+        ServerId: "server-abc"
+    };
+
+    const markup = widget.stockCardMarkup(candidate, 1);
+
+    // Title line first (§1.4: first rendered line gets cardText-first)
+    assert.match(markup, /<div class='cardText cardTextCentered cardText-first'><bdi>Severance<\/bdi><\/div>/);
+
+    // Parent-title line second (§1.4: subsequent lines get cardText-secondary)
+    assert.match(markup, /<div class='cardText cardTextCentered cardText-secondary'><bdi>Innie's Journey<\/bdi><\/div>/);
+
+    // Movie cards should NOT have parent-title line
+    const movieCandidate = {
+        Id: "movie-789",
+        Kind: "Movie",
+        Name: "Arrival",
+        ServerId: "server-abc"
+    };
+    const movieMarkup = widget.stockCardMarkup(movieCandidate, 2);
+    assert.ok(!movieMarkup.includes("cardText-secondary"), "Movie cards should not emit parent-title line");
+});
