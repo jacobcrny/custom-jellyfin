@@ -84,7 +84,7 @@ WATCHWISE_META = {
     "owner": "",
     "targetAbi": "12.4.0.0",
     "timestamp": "0001-01-01T00:00:00.0000000Z",
-    "version": "0.1.0.0",
+    "version": "0.2.0.0",
     "status": "Active",
     "autoUpdate": False,
     "assemblies": [],

@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.2.0.0",
+        "changelog": "Release 0.2.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/jacobcrny/custom-jellyfin/releases/download/v0.2.0/watchwise_0.2.0.zip",
+        "checksum": "748da97116d567f153585ffe9b5724b8",
+        "timestamp": "2026-12-24T02:16:53Z"
+      },
+      {
         "version": "0.1.0.0",
         "changelog": "Release 0.1.0",
         "targetAbi": "12.4.0.0",

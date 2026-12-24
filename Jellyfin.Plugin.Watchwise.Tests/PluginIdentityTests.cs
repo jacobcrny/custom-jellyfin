@@ -40,10 +40,10 @@ public class PluginIdentityTests
     }
 
     [Fact]
-    public void Scaffold_version_is_0_1_0_and_build_yaml_agrees()
+    public void Scaffold_version_is_0_2_0_and_build_yaml_agrees()
     {
         var assemblyVersion = typeof(Plugin).Assembly.GetName().Version;
-        Assert.Equal(new Version(0, 1, 0, 0), assemblyVersion);
+        Assert.Equal(new Version(0, 2, 0, 0), assemblyVersion);
 
         var buildYaml = File.ReadAllText(RepoFile("build.yaml"));
         var declared = buildYaml
