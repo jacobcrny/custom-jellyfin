@@ -166,6 +166,56 @@ test("stockCardMarkup emits the stock lazy-image data-src on the content anchor 
     assert.match(seriesMarkup, /data-src="\/Items\/series-9\/Images\/Primary"/);
 });
 
+test("stockCardMarkup falls back to the signed-in server's id when the candidate carries no ServerId (ticket #21)", () => {
+    // Ticket #21 demo finding (AC-d): the Rows envelope's CandidateDto has no
+    // ServerId (RowDto.cs), and an empty data-serverid makes the stock play
+    // branch bail silently — verified live against the validation instance:
+    // patching the attribute to the real server id made the band play click
+    // start playback (video element + playbackstart). §5.3 sources ServerId
+    // "from the active server", and the widget already reads the signed-in
+    // credentials (openDetail's serverId source) — resolve from there.
+    const savedWindow = global.window;
+    try {
+        global.window = {
+            localStorage: {
+                getItem: function (key) {
+                    return key === "jellyfin_credentials"
+                        ? JSON.stringify({
+                            Servers: [{
+                                Id: "75d24c2b-0000-0000-0000-000000000001",
+                                UserId: "user-1",
+                                AccessToken: "token-1",
+                                DateLastAccessed: new Date().toISOString()
+                            }]
+                        })
+                        : null;
+                }
+            }
+        };
+        const markup = widget.stockCardMarkup({ Id: "movie-7", Kind: "Movie", Name: "Arrival" }, 0);
+        assert.match(markup, /data-serverid="75d24c2b-0000-0000-0000-000000000001"/);
+        assert.ok(
+            markup.includes('href="#/details?id=movie-7&amp;serverId=75d24c2b-0000-0000-0000-000000000001"'),
+            "route href carries the active server id"
+        );
+
+        // The envelope value still wins when present (§5.3 mapping keeps it).
+        const explicit = widget.stockCardMarkup(
+            { Id: "movie-8", Kind: "Movie", Name: "Contact", ServerId: "server-explicit" },
+            1
+        );
+        assert.match(explicit, /data-serverid="server-explicit"/);
+
+        // No signed-in credentials: the attribute stays empty — never the
+        // string "undefined" leaking through escapeHtml.
+        global.window = undefined;
+        const anon = widget.stockCardMarkup({ Id: "movie-9", Kind: "Movie", Name: "Anon" }, 2);
+        assert.match(anon, /data-serverid=""/);
+    } finally {
+        global.window = savedWindow;
+    }
+});
+
 test("stockCardMarkup emits parent-title line for Series cards (Watchwise extension)", () => {
     // Ticket #18 AC: "Series cards carry the parent title; movie cards do not."
     // Contract §1.4.2 (lines 196-204): stock emits NO parent-title line for Series
